@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calculateRashiHouses } = require('../../src/bhava');
-const { RelationshipAnswerService, d1Evidence, parentEvidence, refinement, transitEvidence, state, marriageOutlook, coalesce, rank, relationshipCalibrationCandidates, relationshipWindowSelection, applyPersonalisedRelationshipWindow } = require('../../src/application/relationships');
+const { RelationshipAnswerService, d1Evidence, parentEvidence, refinement, transitEvidence, state, marriageOutlook, selectedMarriageOutlook, coalesce, rank, relationshipCalibrationCandidates, relationshipWindowSelection, applyPersonalisedRelationshipWindow } = require('../../src/application/relationships');
 const { rankPersonalisedTiming } = require('../../src/application/life-event-calibration');
 
 function houses({ seventhLord = 'Venus', venus = 7, jupiter = 7, saturn = 8 } = {}) {
@@ -68,6 +68,24 @@ test('Marriage Outlook is conditional and never makes a guaranteed marriage or d
   const outlook = marriageOutlook({ d1, parent, d9: { confirmation: 'Reinforcing' }, transit: { major: true }, selected: { start: '2027-01-01T00:00:00.000Z', end: '2027-02-01T00:00:00.000Z' } });
   assert.equal(outlook.state, 'COMMITMENT_SUPPORTIVE'); assert.doesNotMatch(outlook.message, /guarantee|will marry|exact/i);
   assert.deepEqual(outlook.limitations, ['NO_GUARANTEED_MARRIAGE', 'NO_EXACT_MARRIAGE_DATE']);
+});
+
+test('Marriage Outlook uses the selected future window parent evidence instead of an ineligible current period', () => {
+  const d1 = d1Evidence(houses());
+  const currentParent = parentEvidence(houses(), { md: 'saturn', ad: 'saturn' });
+  const selectedParent = parentEvidence(houses(), relevant);
+  const selected = {
+    start: '2027-01-01T00:00:00.000Z',
+    end: '2027-02-01T00:00:00.000Z',
+    parentEvidence: selectedParent,
+    transit: { major: true },
+  };
+
+  assert.equal(currentParent.eligible, false);
+  assert.equal(selected.parentEvidence.eligible, true);
+  const outlook = selectedMarriageOutlook({ d1, parent: currentParent, d9: { confirmation: 'Reinforcing' }, selected });
+  assert.equal(outlook.state, 'COMMITMENT_SUPPORTIVE');
+  assert.deepEqual(outlook.window, { start: selected.start, end: selected.end });
 });
 
 test('Relationship service gates a locked profile before reading profile, life events, or astrology', async () => {
