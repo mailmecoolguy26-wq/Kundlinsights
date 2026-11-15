@@ -1,0 +1,175 @@
+'use strict';
+
+const AUTHORITY = 'SHADOW';
+const RULESET_ID = 'marriage-timing-v2-shadow-1';
+const DIRECT = 'DIRECTLY_ALIGNED';
+const CONNECTED = 'CONNECTED';
+const UNRELATED = 'UNRELATED';
+const UNAVAILABLE = 'UNAVAILABLE';
+
+function freeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(freeze);
+  }
+  return value;
+}
+
+function planetId(value) { return String(value || '').trim().toLowerCase(); }
+
+function buildMarriagePromise(d1Evidence) {
+  if (!d1Evidence || typeof d1Evidence !== 'object') return freeze({ state: 'INSUFFICIENT', evidence: freeze([]), support: freeze([]) });
+  const seventh = d1Evidence.seventhHouse || {};
+  const lord = planetId(seventh.lord);
+  const occupants = [...new Set((seventh.occupants || []).map(planetId).filter(Boolean))];
+  const directFactors = (d1Evidence.factors || []).filter((factor) => factor && factor.primary === true).map((factor) => planetId(factor.planet)).filter(Boolean);
+  const evidence = [];
+  if (lord) evidence.push(freeze({ type: 'H7_LORD', planet: lord }));
+  for (const planet of occupants) evidence.push(freeze({ type: 'H7_OCCUPANT', planet }));
+  for (const planet of directFactors) {
+    if (planet !== lord && !occupants.includes(planet)) evidence.push(freeze({ type: 'DIRECT_H7_LINK', planet }));
+  }
+  const support = (d1Evidence.factors || []).filter((factor) => factor && factor.supporting === true).map((factor) => freeze({ type: 'RELATIONSHIP_SUPPORT', planet: planetId(factor.planet) })).filter((item) => item.planet);
+  const hasLord = evidence.some((item) => item.type === 'H7_LORD');
+  const additional = evidence.some((item) => item.type !== 'H7_LORD');
+  return freeze({ state: hasLord && additional ? 'MODERATE' : evidence.length ? 'LIMITED' : 'INSUFFICIENT', evidence: freeze(evidence), support: freeze(support) });
+}
+
+function relationshipForLord(d1Evidence, lord) {
+  const planet = planetId(lord);
+  if (!planet) return freeze({ relationship: UNAVAILABLE, evidence: freeze([]) });
+  const seventh = d1Evidence && d1Evidence.seventhHouse || {};
+  const seventhLord = planetId(seventh.lord);
+  const occupants = (seventh.occupants || []).map(planetId);
+  const factor = (d1Evidence && d1Evidence.factors || []).find((item) => planetId(item && item.planet) === planet);
+  const directEvidence = [];
+  if (planet === seventhLord) directEvidence.push('H7_LORD');
+  if (occupants.includes(planet)) directEvidence.push('H7_OCCUPANT');
+  if (factor && factor.primary === true) directEvidence.push('DIRECT_H7_LINK');
+  if (directEvidence.length) return freeze({ relationship: DIRECT, evidence: freeze([...new Set(directEvidence)]) });
+  const connectedEvidence = [];
+  if ((d1Evidence && d1Evidence.constructiveSignals || []).map(planetId).includes(planet)) connectedEvidence.push('EXISTING_CONSTRUCTIVE_SIGNAL');
+  if (connectedEvidence.length) return freeze({ relationship: CONNECTED, evidence: freeze([...new Set(connectedEvidence)]) });
+  return freeze({ relationship: UNRELATED, evidence: freeze([]), caution: Boolean(factor && factor.context === true) });
+}
+
+function classifyMarriageDashaLevel({ level, lord, d1Evidence } = {}) {
+  if (!['MD', 'AD'].includes(level)) throw new TypeError('INVALID_MARRIAGE_DASHA_LEVEL');
+  const classified = relationshipForLord(d1Evidence, lord);
+  return freeze({ level, lord: planetId(lord) || null, relationship: classified.relationship, evidence: classified.evidence });
+}
+
+function classifyMarriageDashaConvergence(md, ad) {
+  const left = md && md.relationship || UNAVAILABLE;
+  const right = ad && ad.relationship || UNAVAILABLE;
+  let state;
+  if (left === UNAVAILABLE || right === UNAVAILABLE) state = 'UNAVAILABLE';
+  else if ((left === DIRECT && [DIRECT, CONNECTED].includes(right)) || (right === DIRECT && left === CONNECTED)) state = 'STRONG_CONVERGENCE';
+  else if ((left === CONNECTED && right === CONNECTED) || (left === DIRECT && right === UNRELATED) || (left === UNRELATED && right === DIRECT)) state = 'PARTIAL_CONVERGENCE';
+  else if ((left === CONNECTED && right === UNRELATED) || (left === UNRELATED && right === CONNECTED)) state = 'WEAK_CONVERGENCE';
+  else state = 'NONE';
+  const eligible = ['STRONG_CONVERGENCE', 'PARTIAL_CONVERGENCE'].includes(state);
+  return freeze({ state, eligible, publishable: eligible });
+}
+
+function classifyMarriagePdRefinement({ lord, d1Evidence } = {}) {
+  const classified = relationshipForLord(d1Evidence, lord);
+  const state = classified.relationship === UNAVAILABLE ? 'UNAVAILABLE'
+    : classified.relationship === DIRECT ? 'PRIMARY_REFINEMENT'
+      : classified.relationship === CONNECTED ? 'CONFIRMING_REFINEMENT'
+        : classified.caution ? 'CAUTION' : 'NOT_RELEVANT';
+  return freeze({ lord: planetId(lord) || null, state, evidence: classified.evidence });
+}
+
+function classifyMarriageD9Confirmation(d9Evidence) {
+  if (!d9Evidence || d9Evidence.available === false) return freeze({ state: 'UNAVAILABLE' });
+  const existing = d9Evidence.confirmation;
+  if (existing === 'Reinforcing') return freeze({ state: 'CONFIRMS' });
+  if (existing === 'Conflicting') return freeze({ state: 'CONFLICTS' });
+  if (existing === 'Mixed') return freeze({ state: 'MIXED' });
+  const foundation = d9Evidence.foundation && d9Evidence.foundation.state;
+  if (foundation === 'CONSTRUCTIVE') return freeze({ state: 'CONFIRMS' });
+  if (foundation === 'WEAK') return freeze({ state: 'CONFLICTS' });
+  return freeze({ state: 'NEUTRAL' });
+}
+
+function classifyMarriageTransitConfirmation(transitEvidence) {
+  if (!transitEvidence || typeof transitEvidence !== 'object') return freeze({ jupiter: 'UNAVAILABLE', saturn: 'UNAVAILABLE', venus: 'UNAVAILABLE', majorRegime: 'UNAVAILABLE', caution: freeze([]) });
+  const jupiter = transitEvidence.jupiter === true;
+  const saturn = transitEvidence.saturn === true;
+  const venus = transitEvidence.venus === true;
+  const caution = (transitEvidence.rows || [])
+    .filter((row) => row && ['Mars', 'Rahu', 'Ketu'].includes(row.planet) && (row.caution === true || row.kind === 'CONTEXT'))
+    .map((row) => freeze({ planet: row.planet, kind: row.kind || 'CONTEXT' }));
+  if (!caution.length && Number(transitEvidence.caution) > 0) caution.push(freeze({ planet: null, kind: 'CONTEXT' }));
+  return freeze({
+    jupiter: jupiter ? 'CONFIRMS' : 'NOT_CONFIRMED',
+    saturn: saturn ? 'CONFIRMS' : 'NOT_CONFIRMED',
+    venus: venus ? 'SUPPORT' : 'NEUTRAL',
+    majorRegime: jupiter && saturn ? 'DUAL_MAJOR' : jupiter ? 'JUPITER_ONLY' : saturn ? 'SATURN_ONLY' : 'NONE',
+    caution: freeze(caution),
+  });
+}
+
+function agreementState(value, aligned, conditional = []) {
+  if (value == null || value === UNAVAILABLE || value === 'UNAVAILABLE') return 'UNAVAILABLE';
+  if (aligned.includes(value)) return 'ALIGNED';
+  if (conditional.includes(value)) return 'CONDITIONAL';
+  return 'NOT_ALIGNED';
+}
+
+function buildMarriageAgreement({ promise, md, ad, pd, d9, transit } = {}) {
+  const units = freeze([
+    freeze({ unit: 'D1', state: agreementState(promise && promise.state, ['MODERATE'], ['LIMITED']) }),
+    freeze({ unit: 'MD', state: agreementState(md && md.relationship, [DIRECT], [CONNECTED]) }),
+    freeze({ unit: 'AD', state: agreementState(ad && ad.relationship, [DIRECT], [CONNECTED]) }),
+    freeze({ unit: 'PD', state: agreementState(pd && pd.state, ['PRIMARY_REFINEMENT'], ['CONFIRMING_REFINEMENT', 'CAUTION']) }),
+    freeze({ unit: 'D9', state: agreementState(d9 && d9.state, ['CONFIRMS'], ['NEUTRAL', 'MIXED']) }),
+    freeze({ unit: 'JUPITER', state: agreementState(transit && transit.jupiter, ['CONFIRMS']) }),
+    freeze({ unit: 'SATURN', state: agreementState(transit && transit.saturn, ['CONFIRMS']) }),
+  ]);
+  return freeze({ units, alignedCount: units.filter((unit) => unit.state === 'ALIGNED').length, availableCount: units.filter((unit) => unit.state !== 'UNAVAILABLE').length });
+}
+
+function buildMarriageTimingV2({ d1Evidence, md, ad, pd, d9Evidence, transitEvidence } = {}) {
+  const promise = buildMarriagePromise(d1Evidence);
+  const mdLevel = classifyMarriageDashaLevel({ level: 'MD', lord: md && (md.lord || md), d1Evidence });
+  const adLevel = classifyMarriageDashaLevel({ level: 'AD', lord: ad && (ad.lord || ad), d1Evidence });
+  const convergence = classifyMarriageDashaConvergence(mdLevel, adLevel);
+  const pdResult = classifyMarriagePdRefinement({ lord: pd && (pd.lord || pd), d1Evidence });
+  const d9 = classifyMarriageD9Confirmation(d9Evidence);
+  const transit = classifyMarriageTransitConfirmation(transitEvidence);
+  const major = ['DUAL_MAJOR', 'JUPITER_ONLY', 'SATURN_ONLY'].includes(transit.majorRegime);
+  const caution = pdResult.state === 'CAUTION' || transit.caution.length > 0;
+  let classification;
+  if (promise.state === 'INSUFFICIENT' || ['NONE', 'UNAVAILABLE'].includes(convergence.state)) classification = 'INSUFFICIENT';
+  else if (promise.state === 'LIMITED' || convergence.state === 'WEAK_CONVERGENCE' || !major || d9.state === 'CONFLICTS') classification = 'BACKGROUND_ACTIVATION';
+  else if (caution || ['MIXED', 'NEUTRAL'].includes(d9.state)) classification = 'SUPPORTIVE_WITH_CONDITIONS';
+  else classification = 'SUPPORTIVE';
+  const agreement = buildMarriageAgreement({ promise, md: mdLevel, ad: adLevel, pd: pdResult, d9, transit });
+  return freeze({
+    authority: AUTHORITY,
+    rulesetId: RULESET_ID,
+    promise,
+    dasha: freeze({ md: mdLevel, ad: adLevel, convergence, eligible: convergence.eligible }),
+    pd: pdResult,
+    d9,
+    transit,
+    classification,
+    customerFacing: ['SUPPORTIVE', 'SUPPORTIVE_WITH_CONDITIONS'].includes(classification),
+    agreement,
+  });
+}
+
+module.exports = {
+  MARRIAGE_TIMING_V2_AUTHORITY: AUTHORITY,
+  MARRIAGE_TIMING_V2_RULESET_ID: RULESET_ID,
+  buildMarriagePromise,
+  classifyMarriageDashaLevel,
+  classifyMarriageDashaConvergence,
+  classifyMarriagePdRefinement,
+  classifyMarriageD9Confirmation,
+  classifyMarriageTransitConfirmation,
+  buildMarriageAgreement,
+  buildMarriageTimingV2,
+};
