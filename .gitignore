@@ -44,3 +44,4 @@ backups/
 # cohort inputs, feature rows, or backtest reports.
 /tmp/private-backtest/
 /tmp/career-v2-certification/
+/tmp/marriage-v2-certification/
