@@ -47,6 +47,69 @@ function relationshipForLord(d1Evidence, lord) {
   if (occupants.includes(planet)) directEvidence.push('H7_OCCUPANT');
   if (factor && factor.primary === true) directEvidence.push('DIRECT_H7_LINK');
   if (directEvidence.length) return freeze({ relationship: DIRECT, evidence: freeze([...new Set(directEvidence)]) });
+const marriageEventHouses =
+  d1Evidence && d1Evidence.marriageEventHouses || {};
+
+const eventHouseEvidence = [];
+
+for (const house of [2, 4, 9]) {
+  const houseEvidence =
+    marriageEventHouses[house] ||
+    marriageEventHouses[String(house)] ||
+    {};
+
+  const houseLord = planetId(houseEvidence.lord);
+
+  const houseOccupants =
+    (houseEvidence.occupants || [])
+      .map(planetId)
+      .filter(Boolean);
+
+  if (planet === houseLord) {
+    eventHouseEvidence.push(`H${house}_LORD`);
+  }
+
+  if (houseOccupants.includes(planet)) {
+    eventHouseEvidence.push(`H${house}_OCCUPANT`);
+  }
+}
+
+if (eventHouseEvidence.length) {
+  return freeze({
+    relationship: CONNECTED,
+    evidence: freeze([...new Set(eventHouseEvidence)])
+  });
+}
+const marriageKarakas =
+  (d1Evidence && d1Evidence.marriageKarakas || [])
+    .map(planetId)
+    .filter(Boolean);
+
+if (marriageKarakas.includes(planet)) {
+  return freeze({
+    relationship: CONNECTED,
+    evidence: freeze(['MARRIAGE_KARAKA'])
+  });
+}
+
+const darakaraka =
+  planetId(d1Evidence && d1Evidence.darakaraka);
+
+if (darakaraka && planet === darakaraka) {
+  return freeze({
+    relationship: CONNECTED,
+    evidence: freeze(['DARAKARAKA'])
+  });
+}
+
+
+
+
+
+
+
+
+
   const connectedEvidence = [];
   if ((d1Evidence && d1Evidence.constructiveSignals || []).map(planetId).includes(planet)) connectedEvidence.push('EXISTING_CONSTRUCTIVE_SIGNAL');
   if (connectedEvidence.length) return freeze({ relationship: CONNECTED, evidence: freeze([...new Set(connectedEvidence)]) });
@@ -56,6 +119,77 @@ function relationshipForLord(d1Evidence, lord) {
 function classifyMarriageDashaLevel({ level, lord, d1Evidence } = {}) {
   if (!['MD', 'AD'].includes(level)) throw new TypeError('INVALID_MARRIAGE_DASHA_LEVEL');
   const classified = relationshipForLord(d1Evidence, lord);
+const planet = planetId(lord);
+
+const eventLordRelationships =
+  d1Evidence &&
+  d1Evidence.marriageEventLordRelationships &&
+  d1Evidence.marriageEventLordRelationships[planet] || [];
+
+const relationshipReasons = [];
+
+for (const item of eventLordRelationships) {
+  if (!item) continue;
+
+  if (item.type === 'CONJUNCTION') {
+    relationshipReasons.push('CONJUNCT_MARRIAGE_EVENT_LORD');
+  }
+
+  if (item.type === 'ASPECT') {
+    relationshipReasons.push('ASPECT_MARRIAGE_EVENT_LORD');
+  }
+
+  if (item.type === 'DISPOSITOR') {
+    relationshipReasons.push('DISPOSITOR_OF_MARRIAGE_FACTOR');
+  }
+}
+
+if (classified.relationship === UNRELATED && relationshipReasons.length) {
+  return freeze({
+    level,
+    lord: planet,
+    relationship: CONNECTED,
+    evidence: freeze([...new Set(relationshipReasons)])
+  });
+}
+
+
+const d9MarriageActivators =
+  d1Evidence &&
+  d1Evidence.d9MarriageActivators &&
+  d1Evidence.d9MarriageActivators[planet] || [];
+
+const d9Reasons = d9MarriageActivators
+  .map((item) => item && item.type)
+  .filter(Boolean);
+
+if (classified.relationship === UNRELATED && d9Reasons.length) {
+  return freeze({
+    level,
+    lord: planet,
+    relationship: CONNECTED,
+    evidence: freeze([...new Set(d9Reasons)])
+  });
+}
+
+
+
+
+
+
+
+if (classified.relationship === UNRELATED && ['saturn', 'rahu'].includes(planet)) {
+  return freeze({
+    level,
+    lord: planet,
+    relationship: CONNECTED,
+    evidence: freeze([
+      planet === 'saturn'
+        ? 'SATURN_MARRIAGE_ACTIVATOR'
+        : 'RAHU_MARRIAGE_ACTIVATOR'
+    ])
+  });
+}
   return freeze({ level, lord: planetId(lord) || null, relationship: classified.relationship, evidence: classified.evidence });
 }
 

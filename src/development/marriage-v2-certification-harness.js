@@ -80,6 +80,37 @@ function uniqueCandidates(values) {
   }
   return freeze([...byKey.values()].sort((left, right) => left.start.localeCompare(right.start) || left.end.localeCompare(right.end)));
 }
+function coalesceV2Candidates(items) {
+  const result = [];
+
+  for (const item of [...items].sort(
+    (a, b) => Date.parse(a.start) - Date.parse(b.start)
+  )) {
+    const prior = result.at(-1);
+
+    const merge =
+      prior &&
+      Date.parse(prior.end) === Date.parse(item.start) &&
+      prior.customerFacing === item.customerFacing &&
+      prior.classification === item.classification &&
+      prior.promise === item.promise &&
+      prior.convergence === item.convergence &&
+      prior.d9 === item.d9 &&
+      prior.transitRegime === item.transitRegime;
+
+    if (!merge) {
+      result.push(freeze({ ...item }));
+      continue;
+    }
+
+    result[result.length - 1] = freeze({
+      ...prior,
+      end: item.end
+    });
+  }
+
+  return freeze(result);
+}
 
 function evaluationRange(events) {
   const starts = events.map((event) => Date.parse(event.interval.start));
@@ -177,10 +208,16 @@ function createLocalMarriageEvidenceProvider({ astronomicalEngine, canonicalSide
       const v1State = state({ d1, parent: parentResult, pd: pdResult, d9, transit, sav: freeze({ available: false, confirmation: 'NEUTRAL', policy: 'CONTEXT_ONLY' }) });
       v1Segments.push(freeze({ start, end, parent, parentEvidence: parentResult, pd: freeze({ lord: pd.lord.id, start, end }), refinement: pdResult, d1, d9, transit, sav: freeze({ available: false, confirmation: 'NEUTRAL', policy: 'CONTEXT_ONLY' }), state: v1State, direction: v1State === 'Consolidation' ? 'CONSOLIDATION' : v1State === 'Supportive' ? 'PROGRESSION' : 'IMPROVING', cautionBreak: ['Mixed', 'Cautious', 'Insufficient Evidence'].includes(v1State) }));
       const shadow = buildMarriageTimingV2({ d1Evidence: d1, md: md.lord.id, ad: ad.lord.id, pd: pd.lord.id, d9Evidence: d9, transitEvidence: transit });
+
+
+
+
+
+
       v2.push(freeze({ start, end, customerFacing: shadow.customerFacing, classification: shadow.classification, promise: shadow.promise.state, convergence: shadow.dasha.convergence.state, d9: shadow.d9.state, transitRegime: shadow.transit.majorRegime }));
     }
     const v1 = coalesce(v1Segments).filter((candidate) => V1_VISIBLE_STATES.has(candidate.state)).map((candidate) => freeze({ start: candidate.start, end: candidate.end, state: candidate.state }));
-    return freeze({ v1Candidates: uniqueCandidates(v1), v2Candidates: uniqueCandidates(v2) });
+    return freeze({ v1Candidates: uniqueCandidates(v1), v2Candidates:uniqueCandidates(coalesceV2Candidates(v2)) });
   };
 }
 
