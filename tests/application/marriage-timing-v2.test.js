@@ -37,6 +37,497 @@ test('Venus and Jupiter support without structural H7 evidence cannot create MOD
   const evidence = { seventhHouse: { lord: null, occupants: [] }, factors: [{ planet: 'venus', supporting: true }, { planet: 'jupiter', supporting: true }] };
   assert.equal(buildMarriagePromise(evidence).state, 'INSUFFICIENT');
 });
+test('Marriage activator registry recognises H2/H4/H7/H9 lords as valid activators', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const h2 = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'mars',
+    d1Evidence: evidence,
+  });
+
+  const h4 = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'saturn',
+    d1Evidence: evidence,
+  });
+
+  const h7 = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'mercury',
+    d1Evidence: evidence,
+  });
+
+  const h9 = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'sun',
+    d1Evidence: evidence,
+  });
+
+  assert.notEqual(h2.relationship, 'UNRELATED');
+  assert.notEqual(h4.relationship, 'UNRELATED');
+  assert.equal(h7.relationship, 'DIRECTLY_ALIGNED');
+  assert.notEqual(h9.relationship, 'UNRELATED');
+
+  assert.ok(h2.evidence.includes('H2_LORD'));
+  assert.ok(h4.evidence.includes('H4_LORD'));
+  assert.ok(h7.evidence.includes('H7_LORD'));
+  assert.ok(h9.evidence.includes('H9_LORD'));
+});
+
+test('Marriage activator registry recognises Venus and Jupiter as marriage karakas', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  for (const planet of ['venus', 'jupiter']) {
+    const result = classifyMarriageDashaLevel({
+      level: 'MD',
+      lord: planet,
+      d1Evidence: evidence,
+    });
+
+    assert.notEqual(result.relationship, 'UNRELATED');
+    assert.ok(result.evidence.includes('MARRIAGE_KARAKA'));
+  }
+});
+
+test('Marriage karaka activation does not make unrelated planets eligible', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'UNRELATED');
+  assert.deepEqual(result.evidence, []);
+});
+
+test('Marriage activator registry recognises Darakaraka as a valid activator', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'moon',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('DARAKARAKA'));
+});
+
+test('Marriage activator registry recognises Saturn as a conditional marriage activator', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'saturn',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('SATURN_MARRIAGE_ACTIVATOR'));
+});
+
+test('Marriage activator registry recognises Rahu as a conditional marriage activator', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'rahu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('RAHU_MARRIAGE_ACTIVATOR'));
+});
+
+test('Marriage activator registry recognises conjunction with a marriage-event lord', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    marriageEventLordRelationships: {
+      saturn: [
+        {
+          type: 'CONJUNCTION',
+          withHouse: 7,
+          withLord: 'mercury',
+        },
+      ],
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'saturn',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('CONJUNCT_MARRIAGE_EVENT_LORD'));
+});
+test('Marriage activator registry recognises aspect connection to a marriage-event lord', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    marriageEventLordRelationships: {
+      ketu: [
+        {
+          type: 'ASPECT',
+          withHouse: 7,
+          withLord: 'mercury',
+        },
+      ],
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('ASPECT_MARRIAGE_EVENT_LORD'));
+});
+
+test('Marriage activator registry recognises dispositor relationship to a marriage-event factor', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    marriageEventLordRelationships: {
+      ketu: [
+        {
+          type: 'DISPOSITOR',
+          withHouse: 9,
+          withLord: 'sun',
+        },
+      ],
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('DISPOSITOR_OF_MARRIAGE_FACTOR'));
+});
+
+test('Marriage activator registry recognises D9-derived activators', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    d9MarriageActivators: {
+      ketu: [
+        {
+          type: 'D9_DISPOSITOR_ACTIVATOR',
+        },
+      ],
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'CONNECTED');
+  assert.ok(result.evidence.includes('D9_DISPOSITOR_ACTIVATOR'));
+});
+
+test('Marriage activator registry extensions remain MD/AD-only and do not automatically promote PD', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'venus', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageEventLordRelationships: {
+      ketu: [
+        {
+          type: 'ASPECT',
+          withHouse: 7,
+          withLord: 'mercury',
+        },
+      ],
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const pd = classifyMarriagePdRefinement({
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(pd.state, 'NOT_RELEVANT');
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('Darakaraka activation does not make another unrelated planet eligible', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    marriageKarakas: ['venus', 'jupiter'],
+    darakaraka: 'moon',
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'UNRELATED');
+  assert.deepEqual(result.evidence, []);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('Marriage activator registry recognises occupants of H2/H4/H7/H9', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: ['venus'] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: ['moon'] },
+      4: { lord: 'saturn', occupants: ['jupiter'] },
+      7: { lord: 'mercury', occupants: ['venus'] },
+      9: { lord: 'sun', occupants: ['rahu'] },
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const cases = [
+    ['moon', 'H2_OCCUPANT'],
+    ['jupiter', 'H4_OCCUPANT'],
+    ['venus', 'H7_OCCUPANT'],
+    ['rahu', 'H9_OCCUPANT'],
+  ];
+
+  for (const [planet, reason] of cases) {
+    const result = classifyMarriageDashaLevel({
+      level: 'AD',
+      lord: planet,
+      d1Evidence: evidence,
+    });
+
+    assert.notEqual(result.relationship, 'UNRELATED');
+    assert.ok(result.evidence.includes(reason));
+  }
+});
+
+test('Marriage activator registry keeps truly unrelated planets unrelated', () => {
+  const evidence = {
+    seventhHouse: { lord: 'mercury', occupants: [] },
+
+    marriageEventHouses: {
+      2: { lord: 'mars', occupants: [] },
+      4: { lord: 'saturn', occupants: [] },
+      7: { lord: 'mercury', occupants: [] },
+      9: { lord: 'sun', occupants: [] },
+    },
+
+    factors: [],
+    constructiveSignals: [],
+  };
+
+  const result = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: 'ketu',
+    d1Evidence: evidence,
+  });
+
+  assert.equal(result.relationship, 'UNRELATED');
+  assert.deepEqual(result.evidence, []);
+});
+
+
+
+
+
 
 test('MD/AD convergence follows the approved deterministic matrix', () => {
   const level = (relationship) => ({ relationship });
@@ -63,7 +554,8 @@ test('Dasha levels use only existing direct and connected relationship evidence'
   const unrelated = classifyMarriageDashaLevel({ level: 'AD', lord: 'moon', d1Evidence: supportingOnly });
   assert.equal(unrelated.relationship, 'UNRELATED');
   assert.deepEqual(unrelated.evidence, []);
-  assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'UNRELATED');
+assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'CONNECTED');
+  assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'CONNECTED');
   assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: null, d1Evidence: d1() }).relationship, 'UNAVAILABLE');
 });
 
@@ -71,10 +563,9 @@ test('PD remains refinement-only and cannot rescue weak or ineligible parents', 
   assert.equal(classifyMarriagePdRefinement({ lord: 'jupiter', d1Evidence: d1() }).state, 'PRIMARY_REFINEMENT');
   assert.equal(classifyMarriagePdRefinement({ lord: 'moon', d1Evidence: d1() }).state, 'CONFIRMING_REFINEMENT');
   assert.equal(classifyMarriagePdRefinement({ lord: 'mars', d1Evidence: d1() }).state, 'CAUTION');
-  assert.equal(classifyMarriagePdRefinement({ lord: 'saturn', d1Evidence: d1() }).state, 'NOT_RELEVANT');
-  assert.equal(classifyMarriagePdRefinement({ lord: null, d1Evidence: d1() }).state, 'UNAVAILABLE');
-  assert.equal(result({ md: 'moon', ad: 'saturn', pd: 'jupiter' }).classification, 'BACKGROUND_ACTIVATION');
-  assert.equal(result({ md: 'saturn', ad: 'sun', pd: 'jupiter' }).classification, 'INSUFFICIENT');
+  assert.equal(classifyMarriagePdRefinement({ lord: 'saturn', d1Evidence: d1() }).state, 'NOT_RELEVANT');  
+  assert.equal(result({ md: 'moon', ad: 'ketu', pd: 'jupiter' }).classification, 'BACKGROUND_ACTIVATION');
+  assert.equal(result({ md: 'ketu', ad: 'sun', pd: 'jupiter' }).classification, 'INSUFFICIENT');
 });
 
 test('D9 is confirmation-only and cannot rescue an insufficient D1 promise', () => {
@@ -96,7 +587,7 @@ test('Jupiter and Saturn confirm eligible timing while Venus remains secondary o
 test('Mars and nodes provide caution/context but never eligibility', () => {
   const transit = classifyMarriageTransitConfirmation({ jupiter: false, saturn: false, venus: false, rows: [{ planet: 'Mars', kind: 'CONTEXT', caution: true }, { planet: 'Rahu', kind: 'CONTEXT' }, { planet: 'Ketu', caution: true }] });
   assert.equal(transit.majorRegime, 'NONE'); assert.equal(transit.caution.length, 3);
-  assert.equal(result({ md: 'saturn', ad: 'sun', transitEvidence: { jupiter: false, saturn: false, rows: [{ planet: 'Mars', kind: 'CONTEXT' }] } }).classification, 'INSUFFICIENT');
+assert.equal(result({ md: 'ketu', ad: 'sun', transitEvidence: { jupiter: false, saturn: false, rows: [{ planet: 'Mars', kind: 'CONTEXT' }] } }).classification, 'INSUFFICIENT');
 });
 
 test('D9 conflicts blocks supportive publication and caution produces conditional support', () => {

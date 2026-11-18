@@ -56,8 +56,42 @@ function d1Evidence(houses, bodies = null) {
   const venus = factors.find((factor) => factor.planet === 'venus'), jupiter = factors.find((factor) => factor.planet === 'jupiter');
   const constructiveSignals = factors.filter((factor) => factor.primary || (factor.supporting && relatedToSeventh(houses, factor.planet))).map((factor) => factor.planet);
   const cautionSignals = factors.filter((factor) => factor.context && !factor.primary && !factor.supporting).map((factor) => factor.planet);
+const marriageEventHouses = Object.fromEntries(
+  [2, 4, 7, 9].map((houseNumber) => {
+    const house = houses.houses.find(
+      (item) => item.houseNumber === houseNumber
+    );
+
+    const occupants = houses.planetaryAssignments
+      .filter((entry) => entry.rashiHouseNumber === houseNumber)
+      .map((entry) => entry.body);
+
+    return [
+      houseNumber,
+      freeze({
+        house: houseNumber,
+        lord: house ? house.rashiHouseLord : null,
+        occupants: freeze(occupants)
+      })
+    ];
+  })
+);
+
+const marriageKarakas = freeze(['venus', 'jupiter']);
+
+
+
+
+
+
+
+
+
+
+
   const state = seventh.length >= 2 && constructiveSignals.length >= 2 ? 'CONSTRUCTIVE' : seventh.length ? 'LIMITED' : 'WEAK';
-  return freeze({ state, seventhHouse: freeze({ house: 7, lord: houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord, occupants: freeze(houses.planetaryAssignments.filter((entry) => entry.rashiHouseNumber === 7).map((entry) => entry.body)) }), venus: venus || null, jupiter: jupiter || null, factors: freeze(factors), ...d1Facts(houses, bodies), constructiveSignals: freeze(constructiveSignals), cautionSignals: freeze(cautionSignals), primaryHouses: PRIMARY, supportingHouses: SUPPORT, contextHouses: CONTEXT });
+  return freeze({ state,marriageEventHouses: freeze(marriageEventHouses),
+marriageKarakas, seventhHouse: freeze({ house: 7, lord: houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord, occupants: freeze(houses.planetaryAssignments.filter((entry) => entry.rashiHouseNumber === 7).map((entry) => entry.body)) }), venus: venus || null, jupiter: jupiter || null, factors: freeze(factors), ...d1Facts(houses, bodies), constructiveSignals: freeze(constructiveSignals), cautionSignals: freeze(cautionSignals), primaryHouses: PRIMARY, supportingHouses: SUPPORT, contextHouses: CONTEXT });
 }
 function d9Evidence(natal) {
   try { const chart = calculateChartCoordinates(natal, 'd9'), evidence = d1Evidence(chart.houses); return freeze({ available: true, rulesetId: 'bphs-chapter-6-v1', ascendant: chart.houses.ascendant.rashi.rashiIndex, confirmation: evidence.state === 'CONSTRUCTIVE' ? 'Reinforcing' : evidence.state === 'WEAK' ? 'Conflicting' : 'Neutral', foundation: evidence }); }
