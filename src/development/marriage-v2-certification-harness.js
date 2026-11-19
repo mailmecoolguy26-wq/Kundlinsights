@@ -213,7 +213,6 @@ function createLocalMarriageEvidenceProvider({ astronomicalEngine, canonicalSide
 
 
 
-
       v2.push(freeze({ start, end, customerFacing: shadow.customerFacing, classification: shadow.classification, promise: shadow.promise.state, convergence: shadow.dasha.convergence.state, d9: shadow.d9.state, transitRegime: shadow.transit.majorRegime }));
     }
     const v1 = coalesce(v1Segments).filter((candidate) => V1_VISIBLE_STATES.has(candidate.state)).map((candidate) => freeze({ start: candidate.start, end: candidate.end, state: candidate.state }));
