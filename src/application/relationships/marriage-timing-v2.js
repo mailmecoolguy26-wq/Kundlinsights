@@ -15,26 +15,221 @@ function freeze(value) {
   return value;
 }
 
-function planetId(value) { return String(value || '').trim().toLowerCase(); }
-
-function buildMarriagePromise(d1Evidence) {
-  if (!d1Evidence || typeof d1Evidence !== 'object') return freeze({ state: 'INSUFFICIENT', evidence: freeze([]), support: freeze([]) });
-  const seventh = d1Evidence.seventhHouse || {};
-  const lord = planetId(seventh.lord);
-  const occupants = [...new Set((seventh.occupants || []).map(planetId).filter(Boolean))];
-  const directFactors = (d1Evidence.factors || []).filter((factor) => factor && factor.primary === true).map((factor) => planetId(factor.planet)).filter(Boolean);
-  const evidence = [];
-  if (lord) evidence.push(freeze({ type: 'H7_LORD', planet: lord }));
-  for (const planet of occupants) evidence.push(freeze({ type: 'H7_OCCUPANT', planet }));
-  for (const planet of directFactors) {
-    if (planet !== lord && !occupants.includes(planet)) evidence.push(freeze({ type: 'DIRECT_H7_LINK', planet }));
+function planetId(value) {
+  if (value && typeof value === 'object') {
+    return planetId(value.id || value.name);
   }
-  const support = (d1Evidence.factors || []).filter((factor) => factor && factor.supporting === true).map((factor) => freeze({ type: 'RELATIONSHIP_SUPPORT', planet: planetId(factor.planet) })).filter((item) => item.planet);
-  const hasLord = evidence.some((item) => item.type === 'H7_LORD');
-  const additional = evidence.some((item) => item.type !== 'H7_LORD');
-  return freeze({ state: hasLord && additional ? 'MODERATE' : evidence.length ? 'LIMITED' : 'INSUFFICIENT', evidence: freeze(evidence), support: freeze(support) });
+
+  return String(value || '')
+    .trim()
+    .toLowerCase();
 }
 
+
+
+
+
+
+function buildMarriagePromise(d1Evidence) {
+  if (
+    !d1Evidence ||
+    typeof d1Evidence !== 'object'
+  ) {
+    return freeze({
+      state: 'INSUFFICIENT_EVIDENCE',
+      evidence: freeze([]),
+      support: freeze([]),
+      protection: freeze([]),
+      obstruction: freeze([]),
+    });
+  }
+
+  const seventh =
+    d1Evidence.seventhHouse || {};
+
+  const lord = planetId(seventh.lord);
+
+  const occupants = [
+    ...new Set(
+      (seventh.occupants || [])
+        .map(planetId)
+        .filter(Boolean)
+    ),
+  ];
+
+  const directFactors =
+    (d1Evidence.factors || [])
+      .filter(
+        (factor) =>
+          factor &&
+          factor.primary === true
+      )
+      .map((factor) =>
+        planetId(factor.planet)
+      )
+      .filter(Boolean);
+
+  const evidence = [];
+
+  if (lord) {
+    evidence.push(
+      freeze({
+        type: 'H7_LORD',
+        planet: lord,
+      })
+    );
+  }
+
+  for (const planet of occupants) {
+    evidence.push(
+      freeze({
+        type: 'H7_OCCUPANT',
+        planet,
+      })
+    );
+  }
+
+  for (const planet of directFactors) {
+    if (
+      planet !== lord &&
+      !occupants.includes(planet)
+    ) {
+      evidence.push(
+        freeze({
+          type: 'DIRECT_H7_LINK',
+          planet,
+        })
+      );
+    }
+  }
+
+  const legacySupport =
+    (d1Evidence.factors || [])
+      .filter(
+        (factor) =>
+          factor &&
+          factor.supporting === true
+      )
+      .map((factor) =>
+        freeze({
+          type: 'RELATIONSHIP_SUPPORT',
+          planet: planetId(
+            factor.planet
+          ),
+        })
+      )
+      .filter((item) => item.planet);
+
+  const explicitSupport = [
+    ...new Set(
+      (
+        d1Evidence.promiseSupportSignals ||
+        []
+      ).filter(Boolean)
+    ),
+  ].map((type) =>
+    freeze({ type })
+  );
+
+  const protection = [
+    ...new Set(
+      (
+        d1Evidence.promiseProtectionSignals ||
+        []
+      ).filter(Boolean)
+    ),
+  ].map((type) =>
+    freeze({ type })
+  );
+
+  const obstruction = [
+    ...new Set(
+      (
+        d1Evidence.promiseObstructionSignals ||
+        []
+      ).filter(Boolean)
+    ),
+  ].map((type) =>
+    freeze({ type })
+  );
+
+  const support = [
+    ...legacySupport,
+    ...explicitSupport,
+  ];
+
+  const hasLord = evidence.some(
+    (item) => item.type === 'H7_LORD'
+  );
+
+  const additionalDirect =
+    evidence.some(
+      (item) =>
+        item.type !== 'H7_LORD'
+    );
+
+  const obstructionTypes =
+    obstruction.map((item) => item.type);
+
+  const affectsH2 =
+    obstructionTypes.some(
+      (type) =>
+        type.includes('H2') ||
+        type.includes('SECOND')
+    );
+
+  const affectsH7 =
+    obstructionTypes.some(
+      (type) =>
+        type.includes('H7') ||
+        type.includes('SEVENTH')
+    );
+
+  /*
+   * Repeated structural obstruction across
+   * both the family-formation axis (H2)
+   * and marriage axis (H7) is required
+   * before escalating to OBSTRUCTED.
+   *
+   * One isolated Saturn/retrograde signal
+   * remains a delay/caution modifier.
+   */
+  const structurallyObstructed =
+    affectsH2 &&
+    affectsH7 &&
+    obstruction.length >= 2;
+
+  let state;
+
+  if (!hasLord && !evidence.length) {
+    state = 'INSUFFICIENT_EVIDENCE';
+  } else if (structurallyObstructed) {
+    state = 'OBSTRUCTED';
+  } else if (
+    hasLord &&
+    support.length >= 2
+  ) {
+    state = 'STRONG';
+  } else if (
+    hasLord &&
+    (
+      additionalDirect ||
+      support.length >= 1
+    )
+  ) {
+    state = 'MODERATE';
+  } else {
+    state = 'LIMITED';
+  }
+
+  return freeze({
+    state,
+    evidence: freeze(evidence),
+    support: freeze(support),
+    protection: freeze(protection),
+    obstruction: freeze(obstruction),
+  });
+}
 function relationshipForLord(d1Evidence, lord) {
   const planet = planetId(lord);
   if (!planet) return freeze({ relationship: UNAVAILABLE, evidence: freeze([]) });
@@ -561,14 +756,16 @@ function buildMarriageTimingV2({
     transit.caution.length > 0;
 
   let classification;
+if (
+  ['INSUFFICIENT', 'INSUFFICIENT_EVIDENCE'].includes(
+    promise.state
+  ) ||
+  ['NONE', 'UNAVAILABLE'].includes(
+    convergence.state
+  )
+) {
+  classification = 'INSUFFICIENT';
 
-  if (
-    promise.state === 'INSUFFICIENT' ||
-    ['NONE', 'UNAVAILABLE'].includes(
-      convergence.state
-    )
-  ) {
-    classification = 'INSUFFICIENT';
   } else if (
     promise.state === 'LIMITED' ||
     convergence.state ===
