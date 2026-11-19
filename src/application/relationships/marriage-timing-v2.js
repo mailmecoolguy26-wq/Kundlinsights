@@ -500,35 +500,129 @@ function buildMarriageAgreement({ promise, md, ad, pd, d9, transit } = {}) {
   return freeze({ units, alignedCount: units.filter((unit) => unit.state === 'ALIGNED').length, availableCount: units.filter((unit) => unit.state !== 'UNAVAILABLE').length });
 }
 
-function buildMarriageTimingV2({ d1Evidence, md, ad, pd, d9Evidence, transitEvidence } = {}) {
+function buildMarriageTimingV2({
+  d1Evidence,
+  md,
+  ad,
+  pd,
+  d9Evidence,
+  transitEvidence,
+} = {}) {
   const promise = buildMarriagePromise(d1Evidence);
-  const mdLevel = classifyMarriageDashaLevel({ level: 'MD', lord: md && (md.lord || md), d1Evidence });
-  const adLevel = classifyMarriageDashaLevel({ level: 'AD', lord: ad && (ad.lord || ad), d1Evidence });
-  const convergence = classifyMarriageDashaConvergence(mdLevel, adLevel);
-  const pdResult = classifyMarriagePdRefinement({ lord: pd && (pd.lord || pd), d1Evidence });
-  const d9 = classifyMarriageD9Confirmation(d9Evidence);
-  const transit = classifyMarriageTransitConfirmation(transitEvidence);
-  const major = ['DUAL_MAJOR', 'JUPITER_ONLY', 'SATURN_ONLY'].includes(transit.majorRegime);
-  const caution = pdResult.state === 'CAUTION' || transit.caution.length > 0;
+
+  const dashaEvidence = freeze({
+    ...(d1Evidence || {}),
+    d9MarriageActivators:
+      d9Evidence &&
+      d9Evidence.d9MarriageActivators
+        ? d9Evidence.d9MarriageActivators
+        : {},
+  });
+
+  const mdLevel = classifyMarriageDashaLevel({
+    level: 'MD',
+    lord: md && (md.lord || md),
+    d1Evidence: dashaEvidence,
+  });
+
+  const adLevel = classifyMarriageDashaLevel({
+    level: 'AD',
+    lord: ad && (ad.lord || ad),
+    d1Evidence: dashaEvidence,
+  });
+
+  const convergence = classifyMarriageDashaConvergence(
+    mdLevel,
+    adLevel
+  );
+
+  const pdResult = classifyMarriagePdRefinement({
+    lord: pd && (pd.lord || pd),
+    d1Evidence,
+  });
+
+  const d9 = classifyMarriageD9Confirmation(
+    d9Evidence
+  );
+
+  const transit =
+    classifyMarriageTransitConfirmation(
+      transitEvidence
+    );
+
+  const major = [
+    'DUAL_MAJOR',
+    'JUPITER_ONLY',
+    'SATURN_ONLY',
+  ].includes(transit.majorRegime);
+
+  const caution =
+    pdResult.state === 'CAUTION' ||
+    transit.caution.length > 0;
+
   let classification;
-  if (promise.state === 'INSUFFICIENT' || ['NONE', 'UNAVAILABLE'].includes(convergence.state)) classification = 'INSUFFICIENT';
-  else if (promise.state === 'LIMITED' || convergence.state === 'WEAK_CONVERGENCE' || !major || d9.state === 'CONFLICTS') classification = 'BACKGROUND_ACTIVATION';
-  else if (caution || ['MIXED', 'NEUTRAL'].includes(d9.state)) classification = 'SUPPORTIVE_WITH_CONDITIONS';
-  else classification = 'SUPPORTIVE';
-  const agreement = buildMarriageAgreement({ promise, md: mdLevel, ad: adLevel, pd: pdResult, d9, transit });
+
+  if (
+    promise.state === 'INSUFFICIENT' ||
+    ['NONE', 'UNAVAILABLE'].includes(
+      convergence.state
+    )
+  ) {
+    classification = 'INSUFFICIENT';
+  } else if (
+    promise.state === 'LIMITED' ||
+    convergence.state ===
+      'WEAK_CONVERGENCE' ||
+    !major ||
+    d9.state === 'CONFLICTS'
+  ) {
+    classification =
+      'BACKGROUND_ACTIVATION';
+  } else if (
+    caution ||
+    ['MIXED', 'NEUTRAL'].includes(d9.state)
+  ) {
+    classification =
+      'SUPPORTIVE_WITH_CONDITIONS';
+  } else {
+    classification = 'SUPPORTIVE';
+  }
+
+  const agreement = buildMarriageAgreement({
+    promise,
+    md: mdLevel,
+    ad: adLevel,
+    pd: pdResult,
+    d9,
+    transit,
+  });
+
   return freeze({
     authority: AUTHORITY,
     rulesetId: RULESET_ID,
     promise,
-    dasha: freeze({ md: mdLevel, ad: adLevel, convergence, eligible: convergence.eligible }),
+    dasha: freeze({
+      md: mdLevel,
+      ad: adLevel,
+      convergence,
+      eligible: convergence.eligible,
+    }),
     pd: pdResult,
     d9,
     transit,
     classification,
-    customerFacing: ['SUPPORTIVE', 'SUPPORTIVE_WITH_CONDITIONS'].includes(classification),
+    customerFacing: [
+      'SUPPORTIVE',
+      'SUPPORTIVE_WITH_CONDITIONS',
+    ].includes(classification),
     agreement,
   });
 }
+
+
+
+
+
 
 module.exports = {
   MARRIAGE_TIMING_V2_AUTHORITY: AUTHORITY,

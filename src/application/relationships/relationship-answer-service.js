@@ -233,83 +233,346 @@ const marriageKarakas = freeze(['venus', 'jupiter']);
 marriageKarakas, seventhHouse: freeze({ house: 7, lord: houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord, occupants: freeze(houses.planetaryAssignments.filter((entry) => entry.rashiHouseNumber === 7).map((entry) => entry.body)) }), venus: venus || null, jupiter: jupiter || null, factors: freeze(factors), ...d1Facts(houses, bodies), constructiveSignals: freeze(constructiveSignals), cautionSignals: freeze(cautionSignals), primaryHouses: PRIMARY, supportingHouses: SUPPORT, contextHouses: CONTEXT });
 }
 function d9Evidence(natal) {
-  try { const chart = calculateChartCoordinates(natal, 'd9'),
-evidence = d1Evidence(
-  chart.houses,
-  Object.fromEntries(
-    Object.entries(chart.coordinates).map(([body, value]) => [
-      body,
-      { siderealLongitudeDegrees: value.siderealLongitudeDegrees }
-    ])
-  )
-)
-const positiveSignals = [];
-const protectiveSignals = [];
-const obstructionSignals = [];
-const seventhLord = id(
-  chart.houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord
-);
-const seventhOccupants = chart.houses.planetaryAssignments
-  .filter((entry) => entry.rashiHouseNumber === 7)
-  .map((entry) => id(entry.body));
-if (
-  seventhOccupants.includes('venus') ||
-seventhLord === 'venus'
-) {
-  positiveSignals.push('D9_VENUS_CONNECTED_TO_H7');
-}
-if (
-  seventhOccupants.includes('jupiter') ||
-seventhLord === 'jupiter'
-) {
-  protectiveSignals.push('D9_JUPITER_PROTECTION');
-}
-for (const association of evidence.associations || []) {
-  const pair = (association.pair || []).map(id);
-  if (pair.includes(seventhLord) && pair.includes('venus')) {
-    positiveSignals.push('D9_VENUS_WITH_H7_LORD');
-  }
-  if (pair.includes(seventhLord) && pair.includes('jupiter')) {
-    protectiveSignals.push('D9_JUPITER_WITH_H7_LORD');
-  }
-const otherPlanets = pair.filter(
-  (planet) => planet !== seventhLord
-);
+  try {
+    const chart = calculateChartCoordinates(natal, 'd9');
 
-const maleficAssociation = otherPlanets.find(
-  (planet) => ['saturn', 'rahu', 'ketu'].includes(planet)
-);
-
-if (pair.includes(seventhLord) && maleficAssociation) {
-  obstructionSignals.push(
-    `D9_${maleficAssociation.toUpperCase()}_WITH_H7_LORD`
-  );
-}
-}
-for (const aspect of evidence.aspects || []) {
-  const from = id(aspect.fromBody);
-  const targetsSeventh =
-    aspect.targetHouseNumber === 7 ||
-    (aspect.targetBodies || []).some(
-      (body) => id(body.body) === seventhLord
+    const d9Bodies = Object.fromEntries(
+      Object.entries(chart.coordinates).map(([body, value]) => [
+        body,
+        {
+          siderealLongitudeDegrees:
+            value.siderealLongitudeDegrees,
+        },
+      ])
     );
-  if (!targetsSeventh) continue;
-  if (from === 'jupiter') {
-    protectiveSignals.push('D9_JUPITER_ASPECT_H7');
-  }
-  if (from === 'venus') {
-    positiveSignals.push('D9_VENUS_ASPECT_H7');
-  }
-  if (['saturn', 'rahu', 'ketu'].includes(from)) {
-    obstructionSignals.push('D9_MALEFIC_ASPECT_H7');
+
+    const evidence = d1Evidence(
+      chart.houses,
+      d9Bodies
+    );
+
+    const positiveSignals = [];
+    const protectiveSignals = [];
+    const obstructionSignals = [];
+
+    const d9MarriageActivators = {};
+
+    const addD9Activator = (
+      planet,
+      type,
+      details = {}
+    ) => {
+      const planetKey = id(planet);
+
+      if (!planetKey) return;
+
+      if (!d9MarriageActivators[planetKey]) {
+        d9MarriageActivators[planetKey] = [];
+      }
+
+      const item = {
+        type,
+        ...details,
+      };
+
+      const signature = JSON.stringify(item);
+
+      const exists =
+        d9MarriageActivators[planetKey].some(
+          (existing) =>
+            JSON.stringify(existing) === signature
+        );
+
+      if (!exists) {
+        d9MarriageActivators[planetKey].push(
+          freeze(item)
+        );
+      }
+    };
+
+    const seventhLord = id(
+      chart.houses.houses.find(
+        (house) => house.houseNumber === 7
+      ).rashiHouseLord
+    );
+
+    const seventhOccupants =
+      chart.houses.planetaryAssignments
+        .filter(
+          (entry) =>
+            entry.rashiHouseNumber === 7
+        )
+        .map((entry) => id(entry.body));
+
+    if (
+      seventhOccupants.includes('venus') ||
+      seventhLord === 'venus'
+    ) {
+      positiveSignals.push(
+        'D9_VENUS_CONNECTED_TO_H7'
+      );
+    }
+
+    if (
+      seventhOccupants.includes('jupiter') ||
+      seventhLord === 'jupiter'
+    ) {
+      protectiveSignals.push(
+        'D9_JUPITER_PROTECTION'
+      );
+    }
+
+    for (const association of evidence.associations || []) {
+      const pair = (association.pair || []).map(id);
+
+      if (
+        pair.includes(seventhLord) &&
+        pair.includes('venus')
+      ) {
+        positiveSignals.push(
+          'D9_VENUS_WITH_H7_LORD'
+        );
+      }
+
+      if (
+        pair.includes(seventhLord) &&
+        pair.includes('jupiter')
+      ) {
+        protectiveSignals.push(
+          'D9_JUPITER_WITH_H7_LORD'
+        );
+      }
+
+      const otherPlanets = pair.filter(
+        (planet) => planet !== seventhLord
+      );
+
+      const maleficAssociation =
+        otherPlanets.find((planet) =>
+          ['saturn', 'rahu', 'ketu'].includes(
+            planet
+          )
+        );
+
+      if (
+        pair.includes(seventhLord) &&
+        maleficAssociation
+      ) {
+        obstructionSignals.push(
+          `D9_${maleficAssociation.toUpperCase()}_WITH_H7_LORD`
+        );
+      }
+    }
+
+    for (const aspect of evidence.aspects || []) {
+      const from = id(aspect.fromBody);
+
+      const targetsSeventh =
+        aspect.targetHouseNumber === 7 ||
+        (aspect.targetBodies || []).some(
+          (body) =>
+            id(body.body) === seventhLord
+        );
+
+      if (!targetsSeventh) continue;
+
+      if (from === 'jupiter') {
+        protectiveSignals.push(
+          'D9_JUPITER_ASPECT_H7'
+        );
+      }
+
+      if (from === 'venus') {
+        positiveSignals.push(
+          'D9_VENUS_ASPECT_H7'
+        );
+      }
+
+      if (
+        ['saturn', 'rahu', 'ketu'].includes(
+          from
+        )
+      ) {
+        obstructionSignals.push(
+          'D9_MALEFIC_ASPECT_H7'
+        );
+      }
+    }
+
+    /*
+     * D9-derived Dasha activators.
+     *
+     * Use the D1 seventh lord as the relevant
+     * marriage lord, then inspect where that
+     * planet lands in Navamsa.
+     */
+    const d1Houses = calculateRashiHouses({
+      ascendantCanonicalSiderealLongitude:
+        natal.bodies.Ascendant
+          .siderealLongitudeDegrees,
+      bodies: natal.bodies,
+    });
+
+    const d1SeventhLord = id(
+      d1Houses.houses.find(
+        (house) => house.houseNumber === 7
+      ).rashiHouseLord
+    );
+
+    const relevantD9Placement =
+      chart.houses.planetaryAssignments.find(
+        (entry) =>
+          id(entry.body) === d1SeventhLord
+      );
+
+    if (relevantD9Placement) {
+      const placementHouse =
+        chart.houses.houses.find(
+          (house) =>
+            house.houseNumber ===
+            relevantD9Placement.rashiHouseNumber
+        );
+
+      const dispositor = placementHouse
+        ? id(placementHouse.rashiHouseLord)
+        : null;
+
+      if (
+        dispositor &&
+        dispositor !== d1SeventhLord
+      ) {
+        addD9Activator(
+          dispositor,
+          'D9_DISPOSITOR_ACTIVATOR',
+          {
+            marriageLord: d1SeventhLord,
+            d9House:
+              relevantD9Placement.rashiHouseNumber,
+          }
+        );
+      }
+
+      for (
+        const association
+        of evidence.associations || []
+      ) {
+        const pair =
+          (association.pair || []).map(id);
+
+        if (
+          !pair.includes(d1SeventhLord)
+        ) {
+          continue;
+        }
+
+        for (const benefic of [
+          'venus',
+          'jupiter',
+        ]) {
+          if (
+            benefic !== d1SeventhLord &&
+            pair.includes(benefic)
+          ) {
+            addD9Activator(
+              benefic,
+              'D9_BENEFIC_INFLUENCE_ACTIVATOR',
+              {
+                mode: 'CONJUNCTION',
+                marriageLord: d1SeventhLord,
+              }
+            );
+          }
+        }
+      }
+
+      for (
+        const aspect
+        of evidence.aspects || []
+      ) {
+        const from = id(aspect.fromBody);
+
+        if (
+          !['venus', 'jupiter'].includes(from)
+        ) {
+          continue;
+        }
+
+        const targetsMarriageLord =
+          (aspect.targetBodies || []).some(
+            (target) =>
+              id(target.body) ===
+              d1SeventhLord
+          );
+
+        if (!targetsMarriageLord) continue;
+
+        if (from === d1SeventhLord) {
+          continue;
+        }
+
+        addD9Activator(
+          from,
+          'D9_BENEFIC_INFLUENCE_ACTIVATOR',
+          {
+            mode: 'ASPECT',
+            marriageLord: d1SeventhLord,
+          }
+        );
+      }
+    }
+
+    return freeze({
+      available: true,
+      rulesetId: 'bphs-chapter-6-v1',
+      ascendant:
+        chart.houses.ascendant.rashi.rashiIndex,
+
+      confirmation:
+        evidence.state === 'CONSTRUCTIVE'
+          ? 'Reinforcing'
+          : evidence.state === 'WEAK'
+            ? 'Conflicting'
+            : 'Neutral',
+
+      foundation: evidence,
+
+      positiveSignals: freeze([
+        ...new Set(positiveSignals),
+      ]),
+
+      protectiveSignals: freeze([
+        ...new Set(protectiveSignals),
+      ]),
+
+      obstructionSignals: freeze([
+        ...new Set(obstructionSignals),
+      ]),
+
+      d9MarriageActivators: freeze(
+        d9MarriageActivators
+      ),
+    });
+  } catch (_) {
+    return freeze({
+      available: false,
+      rulesetId: 'bphs-chapter-6-v1',
+      confirmation: 'Neutral',
+      foundation: null,
+      positiveSignals: freeze([]),
+      protectiveSignals: freeze([]),
+      obstructionSignals: freeze([]),
+      d9MarriageActivators: freeze({}),
+    });
   }
 }
 
-return freeze({ available: true, rulesetId: 'bphs-chapter-6-v1', ascendant: chart.houses.ascendant.rashi.rashiIndex, confirmation: evidence.state === 'CONSTRUCTIVE' ? 'Reinforcing' : evidence.state === 'WEAK' ? 'Conflicting' : 'Neutral', foundation: evidence, positiveSignals: freeze([...new Set(positiveSignals)]),
-  protectiveSignals: freeze([...new Set(protectiveSignals)]),
-  obstructionSignals: freeze([...new Set(obstructionSignals)]), }); }
-  catch (_) { return freeze({ available: false, rulesetId: 'bphs-chapter-6-v1', confirmation: 'Neutral', foundation: null }); }
-}
+
+
+
+
+
+
+
 function currentPeriod(tree, instant) { const at = time(instant); for (const md of tree.periods || []) if (at >= start(md) && at < end(md)) for (const ad of md.children || []) if (at >= start(ad) && at < end(ad)) for (const pd of ad.children || []) if (at >= start(pd) && at < end(pd)) return freeze({ md: id(md.lord.id), ad: id(ad.lord.id), pd: id(pd.lord.id), mdStart: md.startInstant.utc, mdEnd: md.endInstant.utc, adStart: ad.startInstant.utc, adEnd: ad.endInstant.utc, pdStart: pd.startInstant.utc, pdEnd: pd.endInstant.utc }); return null; }
 function parentEvidence(houses, parent) {
   if (!parent) return freeze({ state: 'IRRELEVANT', eligible: false, strength: 0, factors: freeze([]) });
