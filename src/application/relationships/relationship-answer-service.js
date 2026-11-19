@@ -94,7 +94,81 @@ const marriageKarakas = freeze(['venus', 'jupiter']);
 marriageKarakas, seventhHouse: freeze({ house: 7, lord: houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord, occupants: freeze(houses.planetaryAssignments.filter((entry) => entry.rashiHouseNumber === 7).map((entry) => entry.body)) }), venus: venus || null, jupiter: jupiter || null, factors: freeze(factors), ...d1Facts(houses, bodies), constructiveSignals: freeze(constructiveSignals), cautionSignals: freeze(cautionSignals), primaryHouses: PRIMARY, supportingHouses: SUPPORT, contextHouses: CONTEXT });
 }
 function d9Evidence(natal) {
-  try { const chart = calculateChartCoordinates(natal, 'd9'), evidence = d1Evidence(chart.houses); return freeze({ available: true, rulesetId: 'bphs-chapter-6-v1', ascendant: chart.houses.ascendant.rashi.rashiIndex, confirmation: evidence.state === 'CONSTRUCTIVE' ? 'Reinforcing' : evidence.state === 'WEAK' ? 'Conflicting' : 'Neutral', foundation: evidence }); }
+  try { const chart = calculateChartCoordinates(natal, 'd9'),
+evidence = d1Evidence(
+  chart.houses,
+  Object.fromEntries(
+    Object.entries(chart.coordinates).map(([body, value]) => [
+      body,
+      { siderealLongitudeDegrees: value.siderealLongitudeDegrees }
+    ])
+  )
+)
+const positiveSignals = [];
+const protectiveSignals = [];
+const obstructionSignals = [];
+const seventhLord = id(
+  chart.houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord
+);
+const seventhOccupants = chart.houses.planetaryAssignments
+  .filter((entry) => entry.rashiHouseNumber === 7)
+  .map((entry) => id(entry.body));
+if (
+  seventhOccupants.includes('venus') ||
+seventhLord === 'venus'
+) {
+  positiveSignals.push('D9_VENUS_CONNECTED_TO_H7');
+}
+if (
+  seventhOccupants.includes('jupiter') ||
+seventhLord === 'jupiter'
+) {
+  protectiveSignals.push('D9_JUPITER_PROTECTION');
+}
+for (const association of evidence.associations || []) {
+  const pair = (association.pair || []).map(id);
+  if (pair.includes(seventhLord) && pair.includes('venus')) {
+    positiveSignals.push('D9_VENUS_WITH_H7_LORD');
+  }
+  if (pair.includes(seventhLord) && pair.includes('jupiter')) {
+    protectiveSignals.push('D9_JUPITER_WITH_H7_LORD');
+  }
+const otherPlanets = pair.filter(
+  (planet) => planet !== seventhLord
+);
+
+const maleficAssociation = otherPlanets.find(
+  (planet) => ['saturn', 'rahu', 'ketu'].includes(planet)
+);
+
+if (pair.includes(seventhLord) && maleficAssociation) {
+  obstructionSignals.push(
+    `D9_${maleficAssociation.toUpperCase()}_WITH_H7_LORD`
+  );
+}
+}
+for (const aspect of evidence.aspects || []) {
+  const from = id(aspect.fromBody);
+  const targetsSeventh =
+    aspect.targetHouseNumber === 7 ||
+    (aspect.targetBodies || []).some(
+      (body) => id(body.body) === seventhLord
+    );
+  if (!targetsSeventh) continue;
+  if (from === 'jupiter') {
+    protectiveSignals.push('D9_JUPITER_ASPECT_H7');
+  }
+  if (from === 'venus') {
+    positiveSignals.push('D9_VENUS_ASPECT_H7');
+  }
+  if (['saturn', 'rahu', 'ketu'].includes(from)) {
+    obstructionSignals.push('D9_MALEFIC_ASPECT_H7');
+  }
+}
+
+return freeze({ available: true, rulesetId: 'bphs-chapter-6-v1', ascendant: chart.houses.ascendant.rashi.rashiIndex, confirmation: evidence.state === 'CONSTRUCTIVE' ? 'Reinforcing' : evidence.state === 'WEAK' ? 'Conflicting' : 'Neutral', foundation: evidence, positiveSignals: freeze([...new Set(positiveSignals)]),
+  protectiveSignals: freeze([...new Set(protectiveSignals)]),
+  obstructionSignals: freeze([...new Set(obstructionSignals)]), }); }
   catch (_) { return freeze({ available: false, rulesetId: 'bphs-chapter-6-v1', confirmation: 'Neutral', foundation: null }); }
 }
 function currentPeriod(tree, instant) { const at = time(instant); for (const md of tree.periods || []) if (at >= start(md) && at < end(md)) for (const ad of md.children || []) if (at >= start(ad) && at < end(ad)) for (const pd of ad.children || []) if (at >= start(pd) && at < end(pd)) return freeze({ md: id(md.lord.id), ad: id(ad.lord.id), pd: id(pd.lord.id), mdStart: md.startInstant.utc, mdEnd: md.endInstant.utc, adStart: ad.startInstant.utc, adEnd: ad.endInstant.utc, pdStart: pd.startInstant.utc, pdEnd: pd.endInstant.utc }); return null; }

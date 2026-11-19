@@ -409,22 +409,6 @@ test('Marriage activator registry extensions remain MD/AD-only and do not automa
   assert.equal(pd.state, 'NOT_RELEVANT');
 });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 test('Darakaraka activation does not make another unrelated planet eligible', () => {
   const evidence = {
     seventhHouse: { lord: 'mercury', occupants: [] },
@@ -452,17 +436,6 @@ test('Darakaraka activation does not make another unrelated planet eligible', ()
   assert.equal(result.relationship, 'UNRELATED');
   assert.deepEqual(result.evidence, []);
 });
-
-
-
-
-
-
-
-
-
-
-
 
 
 test('Marriage activator registry recognises occupants of H2/H4/H7/H9', () => {
@@ -524,11 +497,6 @@ test('Marriage activator registry keeps truly unrelated planets unrelated', () =
   assert.deepEqual(result.evidence, []);
 });
 
-
-
-
-
-
 test('MD/AD convergence follows the approved deterministic matrix', () => {
   const level = (relationship) => ({ relationship });
   const strong = classifyMarriageDashaConvergence(level('DIRECTLY_ALIGNED'), level('DIRECTLY_ALIGNED'));
@@ -576,6 +544,156 @@ test('D9 is confirmation-only and cannot rescue an insufficient D1 promise', () 
   const insufficient = d1({ lord: null, occupants: [], support: ['venus', 'jupiter'] });
   assert.equal(result({ d1Evidence: insufficient }).classification, 'INSUFFICIENT');
 });
+
+test('D9 structured positive evidence confirms marriage timing', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [
+      'D9_H7_LORD_SUPPORTED',
+      'D9_VENUS_SUPPORTED',
+    ],
+    protectiveSignals: [
+      'D9_JUPITER_PROTECTION',
+    ],
+    obstructionSignals: [],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'CONFIRMS');
+});
+test('D9 protection can offset limited obstruction and produce mixed confirmation', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [
+      'D9_H7_LORD_SUPPORTED',
+    ],
+    protectiveSignals: [
+      'D9_JUPITER_PROTECTION',
+    ],
+    obstructionSignals: [
+      'D9_SATURN_PRESSURE',
+    ],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'MIXED');
+});
+
+test('D9 obstruction dominates when positive and protective evidence are absent', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [],
+    protectiveSignals: [],
+    obstructionSignals: [
+      'D9_RAHU_AFFLICTION',
+      'D9_KETU_AFFLICTION',
+    ],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'CONFLICTS');
+});
+
+test('D9 structured evidence remains neutral when no meaningful signal exists', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [],
+    protectiveSignals: [],
+    obstructionSignals: [],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'NEUTRAL');
+});
+
+test('D9 structured evidence remains neutral when no meaningful signal exists', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [],
+    protectiveSignals: [],
+    obstructionSignals: [],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'NEUTRAL');
+});
+
+test('D9 protection alone does not manufacture confirmation', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [],
+    protectiveSignals: [
+      'D9_JUPITER_PROTECTION',
+    ],
+    obstructionSignals: [],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'NEUTRAL');
+});
+
+test('D9 one isolated positive signal is not enough to confirm marriage timing', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Neutral',
+    positiveSignals: [
+      'D9_VENUS_SUPPORTED',
+    ],
+    protectiveSignals: [],
+    obstructionSignals: [],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'NEUTRAL');
+});
+
+test('D9 structured obstruction takes precedence over legacy reinforcing fallback', () => {
+  const evidence = {
+    available: true,
+    confirmation: 'Reinforcing',
+    positiveSignals: [],
+    protectiveSignals: [],
+    obstructionSignals: [
+      'D9_RAHU_AFFLICTION',
+      'D9_KETU_AFFLICTION',
+    ],
+  };
+
+  const result = classifyMarriageD9Confirmation(evidence);
+
+  assert.equal(result.state, 'CONFLICTS');
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 test('Jupiter and Saturn confirm eligible timing while Venus remains secondary only', () => {
   assert.equal(result({ transitEvidence: { jupiter: true, saturn: false, venus: false, rows: [] } }).classification, 'SUPPORTIVE');

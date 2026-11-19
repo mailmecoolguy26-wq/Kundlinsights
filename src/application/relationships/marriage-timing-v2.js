@@ -214,18 +214,86 @@ function classifyMarriagePdRefinement({ lord, d1Evidence } = {}) {
         : classified.caution ? 'CAUTION' : 'NOT_RELEVANT';
   return freeze({ lord: planetId(lord) || null, state, evidence: classified.evidence });
 }
-
 function classifyMarriageD9Confirmation(d9Evidence) {
-  if (!d9Evidence || d9Evidence.available === false) return freeze({ state: 'UNAVAILABLE' });
+  if (!d9Evidence || d9Evidence.available === false) {
+    return freeze({ state: 'UNAVAILABLE' });
+  }
+
+  const hasStructuredEvidence =
+    Array.isArray(d9Evidence.positiveSignals) ||
+    Array.isArray(d9Evidence.protectiveSignals) ||
+    Array.isArray(d9Evidence.obstructionSignals);
+
+  if (hasStructuredEvidence) {
+    const positiveSignals = Array.isArray(d9Evidence.positiveSignals)
+      ? d9Evidence.positiveSignals.filter(Boolean)
+      : [];
+
+    const protectiveSignals = Array.isArray(d9Evidence.protectiveSignals)
+      ? d9Evidence.protectiveSignals.filter(Boolean)
+      : [];
+
+    const obstructionSignals = Array.isArray(d9Evidence.obstructionSignals)
+      ? d9Evidence.obstructionSignals.filter(Boolean)
+      : [];
+
+    const positiveCount = positiveSignals.length;
+    const protectiveCount = protectiveSignals.length;
+    const obstructionCount = obstructionSignals.length;
+
+    if (obstructionCount > 0 && (positiveCount > 0 || protectiveCount > 0)) {
+      return freeze({
+        state: 'MIXED',
+        positiveSignals: freeze(positiveSignals),
+        protectiveSignals: freeze(protectiveSignals),
+        obstructionSignals: freeze(obstructionSignals),
+      });
+    }
+
+    if (obstructionCount > 0) {
+      return freeze({
+        state: 'CONFLICTS',
+        positiveSignals: freeze(positiveSignals),
+        protectiveSignals: freeze(protectiveSignals),
+        obstructionSignals: freeze(obstructionSignals),
+      });
+    }
+
+    if (
+      positiveCount >= 2 ||
+      (positiveCount >= 1 && protectiveCount >= 1)
+    ) {
+      return freeze({
+        state: 'CONFIRMS',
+        positiveSignals: freeze(positiveSignals),
+        protectiveSignals: freeze(protectiveSignals),
+        obstructionSignals: freeze(obstructionSignals),
+      });
+    }
+
+    return freeze({
+      state: 'NEUTRAL',
+      positiveSignals: freeze(positiveSignals),
+      protectiveSignals: freeze(protectiveSignals),
+      obstructionSignals: freeze(obstructionSignals),
+    });
+  }
+
   const existing = d9Evidence.confirmation;
+
   if (existing === 'Reinforcing') return freeze({ state: 'CONFIRMS' });
   if (existing === 'Conflicting') return freeze({ state: 'CONFLICTS' });
   if (existing === 'Mixed') return freeze({ state: 'MIXED' });
+
   const foundation = d9Evidence.foundation && d9Evidence.foundation.state;
+
   if (foundation === 'CONSTRUCTIVE') return freeze({ state: 'CONFIRMS' });
   if (foundation === 'WEAK') return freeze({ state: 'CONFLICTS' });
+
   return freeze({ state: 'NEUTRAL' });
 }
+
+
 
 function classifyMarriageTransitConfirmation(transitEvidence) {
   if (!transitEvidence || typeof transitEvidence !== 'object') return freeze({ jupiter: 'UNAVAILABLE', saturn: 'UNAVAILABLE', venus: 'UNAVAILABLE', majorRegime: 'UNAVAILABLE', caution: freeze([]) });
