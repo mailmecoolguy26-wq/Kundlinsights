@@ -182,10 +182,285 @@ function parentEvidence(houses, parent) {
 }
 function refinement(houses, lord) { const factor = relationshipFactor(houses, lord), linked = factor.primary || factor.supporting || relatedToSeventh(houses, factor.planet); return freeze({ state: linked ? 'Strengthening' : factor.context ? 'Weakening' : 'Neutral', factor }); }
 function transitEvidence(snapshot, houses = null) {
-  const seventhLord = houses ? id(houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord) : null;
-  const rows = []; for (const [planet, body] of Object.entries(snapshot.transitBodies || {})) { const touched = [body.transitNatalHouseNumber, ...(body.aspectsNatalHouses || []).map((item) => item.houseNumber)].filter(Number.isInteger); const targetsSeventhLord = (item) => id(item && (item.natalBody || item.body) || item) === seventhLord; const lordInteraction = seventhLord && (id(planet) === seventhLord || (body.aspectsNatalBodies || []).some(targetsSeventhLord) || (body.sameRashiNatalBodies || []).some(targetsSeventhLord)); const supports = touched.some((house) => PRIMARY.includes(house) || SUPPORT.includes(house)) || lordInteraction; const caution = touched.some((house) => CONTEXT.includes(house)); rows.push(freeze({ planet, houses: freeze(touched), seventhLordInteraction: Boolean(lordInteraction), supports, caution, kind: planet === 'Jupiter' && supports ? 'JUPITER_CONFIRMATION' : planet === 'Saturn' && supports ? 'SATURN_CONSOLIDATION' : planet === 'Venus' && supports ? 'VENUS_SUPPORT' : ['Mars', 'Rahu', 'Ketu'].includes(planet) && (supports || caution) ? 'CONTEXT' : 'NEUTRAL' })); }
-  const major = rows.filter((row) => row.kind === 'JUPITER_CONFIRMATION' || row.kind === 'SATURN_CONSOLIDATION'); return freeze({ rows: freeze(rows), jupiter: rows.some((row) => row.kind === 'JUPITER_CONFIRMATION'), saturn: rows.some((row) => row.kind === 'SATURN_CONSOLIDATION'), venus: rows.some((row) => row.kind === 'VENUS_SUPPORT'), caution: rows.filter((row) => row.kind === 'CONTEXT' && row.caution).length });
+  const seventhHouse = houses
+    ? houses.houses.find((house) => house.houseNumber === 7)
+    : null;
+
+  const ninthHouse = houses
+    ? houses.houses.find((house) => house.houseNumber === 9)
+    : null;
+
+  const eleventhHouse = houses
+    ? houses.houses.find((house) => house.houseNumber === 11)
+    : null;
+
+  const seventhLord = seventhHouse ? id(seventhHouse.rashiHouseLord) : null;
+  const ninthLord = ninthHouse ? id(ninthHouse.rashiHouseLord) : null;
+  const eleventhLord = eleventhHouse ? id(eleventhHouse.rashiHouseLord) : null;
+
+  const rows = [];
+
+  const structured = {
+    jupiter: {
+      primaryTriggers: [],
+      majorTriggers: [],
+      secondaryTriggers: [],
+    },
+    saturn: {
+      consolidationTriggers: [],
+    },
+    venus: {
+      supportTriggers: [],
+    },
+    fineTiming: [],
+  };
+
+  const touchesHouse = (body, houseNumber) => {
+    if (!body || !Number.isInteger(houseNumber)) return false;
+
+    return (
+      body.transitNatalHouseNumber === houseNumber ||
+      (body.aspectsNatalHouses || []).some(
+        (item) => item && item.houseNumber === houseNumber
+      )
+    );
+  };
+
+  const touchesNatalBody = (body, planet) => {
+    if (!body || !planet) return false;
+
+    const target = id(planet);
+
+    return (
+      (body.aspectsNatalBodies || []).some(
+        (item) => id(item && item.natalBody) === target
+      ) ||
+      (body.sameRashiNatalBodies || []).some(
+        (item) => id(item && item.natalBody) === target
+      )
+    );
+  };
+
+  for (const [planet, body] of Object.entries(snapshot.transitBodies || {})) {
+    const normalizedPlanet = id(planet);
+
+    const touched = [
+      body.transitNatalHouseNumber,
+      ...(body.aspectsNatalHouses || []).map((item) => item.houseNumber),
+    ].filter(Number.isInteger);
+
+    const targetsSeventhLord =
+      seventhLord && touchesNatalBody(body, seventhLord);
+
+    const lordInteraction =
+      seventhLord &&
+      (
+        normalizedPlanet === seventhLord ||
+        targetsSeventhLord
+      );
+
+    const supports =
+      touched.some(
+        (house) =>
+          PRIMARY.includes(house) ||
+          SUPPORT.includes(house)
+      ) ||
+      lordInteraction;
+
+    const caution = touched.some(
+      (house) => CONTEXT.includes(house)
+    );
+
+    let kind = 'NEUTRAL';
+
+    if (normalizedPlanet === 'jupiter') {
+      if (touchesHouse(body, 7)) {
+        structured.jupiter.primaryTriggers.push('H7');
+      }
+
+      if (seventhLord && touchesNatalBody(body, seventhLord)) {
+        structured.jupiter.primaryTriggers.push('H7_LORD');
+      }
+
+      if (touchesHouse(body, 9)) {
+        structured.jupiter.majorTriggers.push('H9');
+      }
+
+      if (ninthLord && touchesNatalBody(body, ninthLord)) {
+        structured.jupiter.majorTriggers.push('H9_LORD');
+      }
+
+      if (touchesNatalBody(body, 'venus')) {
+        structured.jupiter.majorTriggers.push('VENUS');
+      }
+
+      if (touchesHouse(body, 11)) {
+        structured.jupiter.secondaryTriggers.push('H11');
+      }
+
+      if (eleventhLord && touchesNatalBody(body, eleventhLord)) {
+        structured.jupiter.secondaryTriggers.push('H11_LORD');
+      }
+
+      if (
+        structured.jupiter.primaryTriggers.length ||
+        structured.jupiter.majorTriggers.length
+      ) {
+        kind = 'JUPITER_CONFIRMATION';
+      } else if (structured.jupiter.secondaryTriggers.length) {
+        kind = 'JUPITER_SUPPORT';
+      }
+    } else if (normalizedPlanet === 'saturn') {
+      if (touchesHouse(body, 7)) {
+        structured.saturn.consolidationTriggers.push('H7');
+      }
+
+      if (seventhLord && touchesNatalBody(body, seventhLord)) {
+        structured.saturn.consolidationTriggers.push('H7_LORD');
+      }
+
+      if (structured.saturn.consolidationTriggers.length) {
+        kind = 'SATURN_CONSOLIDATION';
+      }
+    } else if (normalizedPlanet === 'venus') {
+      if (touchesHouse(body, 7)) {
+        structured.venus.supportTriggers.push('H7');
+      }
+
+      if (seventhLord && touchesNatalBody(body, seventhLord)) {
+        structured.venus.supportTriggers.push('H7_LORD');
+      }
+
+      if (structured.venus.supportTriggers.length) {
+        kind = 'VENUS_SUPPORT';
+      }
+    } else if (['rahu', 'moon'].includes(normalizedPlanet)) {
+      if (touchesHouse(body, 7)) {
+        structured.fineTiming.push(
+          freeze({
+            planet: normalizedPlanet === 'rahu' ? 'Rahu' : 'Moon',
+            trigger: 'H7',
+          })
+        );
+      }
+
+      if (seventhLord && touchesNatalBody(body, seventhLord)) {
+        structured.fineTiming.push(
+          freeze({
+            planet: normalizedPlanet === 'rahu' ? 'Rahu' : 'Moon',
+            trigger: 'H7_LORD',
+          })
+        );
+      }
+    } else if (
+      ['mars', 'rahu', 'ketu'].includes(normalizedPlanet) &&
+      (supports || caution)
+    ) {
+      kind = 'CONTEXT';
+    }
+
+    rows.push(
+      freeze({
+        planet,
+        houses: freeze(touched),
+        seventhLordInteraction: Boolean(lordInteraction),
+        supports,
+        caution,
+        kind,
+      })
+    );
+  }
+
+  structured.jupiter.primaryTriggers = [
+    ...new Set(structured.jupiter.primaryTriggers),
+  ];
+
+  structured.jupiter.majorTriggers = [
+    ...new Set(structured.jupiter.majorTriggers),
+  ];
+
+  structured.jupiter.secondaryTriggers = [
+    ...new Set(structured.jupiter.secondaryTriggers),
+  ];
+
+  structured.saturn.consolidationTriggers = [
+    ...new Set(structured.saturn.consolidationTriggers),
+  ];
+
+  structured.venus.supportTriggers = [
+    ...new Set(structured.venus.supportTriggers),
+  ];
+
+  const jupiterMajor =
+    structured.jupiter.primaryTriggers.length > 0 ||
+    structured.jupiter.majorTriggers.length > 0;
+
+  const saturnMajor =
+    structured.saturn.consolidationTriggers.length > 0;
+
+  const venusSupport =
+    structured.venus.supportTriggers.length > 0;
+
+  return freeze({
+    rows: freeze(rows),
+
+    // Legacy compatibility
+    jupiter: jupiterMajor,
+    saturn: saturnMajor,
+    venus: venusSupport,
+
+    caution: rows.filter(
+      (row) =>
+        row.kind === 'CONTEXT' &&
+        row.caution
+    ).length,
+
+    structured: freeze({
+      jupiter: freeze({
+        primaryTriggers: freeze(
+          structured.jupiter.primaryTriggers
+        ),
+        majorTriggers: freeze(
+          structured.jupiter.majorTriggers
+        ),
+        secondaryTriggers: freeze(
+          structured.jupiter.secondaryTriggers
+        ),
+      }),
+
+      saturn: freeze({
+        consolidationTriggers: freeze(
+          structured.saturn.consolidationTriggers
+        ),
+      }),
+
+      venus: freeze({
+        supportTriggers: freeze(
+          structured.venus.supportTriggers
+        ),
+      }),
+
+      fineTiming: freeze(structured.fineTiming),
+    }),
+  });
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function ashtakavarga(natal, houses) { try { const raw = calculateAshtakavargaForLayer2(classifyLayer1Bodies(natal)), signs = new Map(raw.rawSarvashtakavarga.rashis.map((row) => [row.rashiIndex, row.favorableMarkCount])), values = [7, ...SUPPORT].map((house) => signs.get(houses.houses.find((item) => item.houseNumber === house).rashi.rashiIndex)).filter(Number.isFinite); const confirmation = values.length && Math.max(...values) > Math.min(...values) ? 'AVAILABLE_CONTEXT' : 'NEUTRAL'; return freeze({ available: true, confirmation, policy: 'CONTEXT_ONLY', values: freeze(values), bav: raw.planetaryBavs || {} }); } catch (_) { return freeze({ available: false, confirmation: 'NEUTRAL', policy: 'CONTEXT_ONLY', values: freeze([]), bav: freeze({}) }); } }
 function state({ d1, parent, pd, d9, transit, sav }) {
   if (d1.state === 'WEAK' || !parent.eligible) return 'Insufficient Evidence';

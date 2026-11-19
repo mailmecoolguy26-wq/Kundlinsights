@@ -701,6 +701,218 @@ test('Jupiter and Saturn confirm eligible timing while Venus remains secondary o
   const venus = result({ transitEvidence: { jupiter: false, saturn: false, venus: true, rows: [] } });
   assert.equal(venus.transit.majorRegime, 'NONE'); assert.equal(venus.classification, 'BACKGROUND_ACTIVATION'); assert.equal(venus.customerFacing, false);
 });
+test('Jupiter transit to H7 or H7 lord is a primary marriage trigger', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: ['H7', 'H7_LORD'],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: { consolidationTriggers: [] },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.jupiter, 'CONFIRMS');
+  assert.equal(transit.jupiterStrength, 'PRIMARY');
+  assert.equal(transit.majorRegime, 'JUPITER_ONLY');
+});
+
+test('Jupiter transit to H9, H9 lord, Venus or Darakaraka is a major marriage trigger', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: ['H9', 'H9_LORD', 'VENUS', 'DARAKARAKA'],
+        secondaryTriggers: [],
+      },
+      saturn: { consolidationTriggers: [] },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.jupiter, 'CONFIRMS');
+  assert.equal(transit.jupiterStrength, 'MAJOR');
+  assert.equal(transit.majorRegime, 'JUPITER_ONLY');
+});
+
+test('Jupiter H11 support is secondary and cannot create major transit eligibility alone', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: [],
+        secondaryTriggers: ['H11'],
+      },
+      saturn: { consolidationTriggers: [] },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.jupiter, 'SUPPORT');
+  assert.equal(transit.jupiterStrength, 'SECONDARY');
+  assert.equal(transit.majorRegime, 'NONE');
+});
+
+test('Saturn transit to H7 or H7 lord is a consolidation trigger', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: {
+        consolidationTriggers: ['H7_LORD'],
+      },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.saturn, 'CONFIRMS');
+  assert.equal(transit.saturnStrength, 'CONSOLIDATION');
+  assert.equal(transit.majorRegime, 'SATURN_ONLY');
+});
+
+test('Saturn transit to Darakaraka is a consolidation trigger', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: {
+        consolidationTriggers: ['DARAKARAKA'],
+      },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.saturn, 'CONFIRMS');
+  assert.equal(transit.majorRegime, 'SATURN_ONLY');
+});
+
+test('Venus transit remains supportive and cannot create major eligibility alone', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: { consolidationTriggers: [] },
+      venus: {
+        supportTriggers: ['H7'],
+      },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.venus, 'SUPPORT');
+  assert.equal(transit.majorRegime, 'NONE');
+});
+
+test('Rahu and Moon are fine-timing signals and cannot create major transit eligibility', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: [],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: { consolidationTriggers: [] },
+      venus: { supportTriggers: [] },
+      fineTiming: [
+        { planet: 'Rahu', trigger: 'H7' },
+        { planet: 'Moon', trigger: 'H7_LORD' },
+      ],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.majorRegime, 'NONE');
+  assert.equal(transit.fineTiming.length, 2);
+});
+
+test('Jupiter and Saturn structured triggers produce dual-major confirmation', () => {
+  const transit = classifyMarriageTransitConfirmation({
+    structured: {
+      jupiter: {
+        primaryTriggers: ['H7'],
+        majorTriggers: [],
+        secondaryTriggers: [],
+      },
+      saturn: {
+        consolidationTriggers: ['H7_LORD'],
+      },
+      venus: { supportTriggers: [] },
+      fineTiming: [],
+    },
+    rows: [],
+  });
+
+  assert.equal(transit.jupiter, 'CONFIRMS');
+  assert.equal(transit.saturn, 'CONFIRMS');
+  assert.equal(transit.majorRegime, 'DUAL_MAJOR');
+});
+
+
+test('major transit cannot rescue Dasha NONE', () => {
+  const output = buildMarriageTimingV2({
+    d1Evidence: d1(),
+    md: 'sun',
+    ad: 'mercury',
+    pd: 'jupiter',
+    d9Evidence: reinforcingD9,
+    transitEvidence: {
+      structured: {
+        jupiter: {
+          primaryTriggers: ['H7', 'H7_LORD'],
+          majorTriggers: [],
+          secondaryTriggers: [],
+        },
+        saturn: {
+          consolidationTriggers: ['H7'],
+        },
+        venus: { supportTriggers: [] },
+        fineTiming: [],
+      },
+      rows: [],
+    },
+  });
+
+  assert.equal(output.dasha.convergence.state, 'NONE');
+  assert.equal(output.classification, 'INSUFFICIENT');
+  assert.equal(output.customerFacing, false);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 test('Mars and nodes provide caution/context but never eligibility', () => {
   const transit = classifyMarriageTransitConfirmation({ jupiter: false, saturn: false, venus: false, rows: [{ planet: 'Mars', kind: 'CONTEXT', caution: true }, { planet: 'Rahu', kind: 'CONTEXT' }, { planet: 'Ketu', caution: true }] });
