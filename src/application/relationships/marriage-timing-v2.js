@@ -293,25 +293,192 @@ function classifyMarriageD9Confirmation(d9Evidence) {
   return freeze({ state: 'NEUTRAL' });
 }
 
-
-
 function classifyMarriageTransitConfirmation(transitEvidence) {
-  if (!transitEvidence || typeof transitEvidence !== 'object') return freeze({ jupiter: 'UNAVAILABLE', saturn: 'UNAVAILABLE', venus: 'UNAVAILABLE', majorRegime: 'UNAVAILABLE', caution: freeze([]) });
+  if (!transitEvidence || typeof transitEvidence !== 'object') {
+    return freeze({
+      jupiter: 'UNAVAILABLE',
+      jupiterStrength: 'UNAVAILABLE',
+      saturn: 'UNAVAILABLE',
+      saturnStrength: 'UNAVAILABLE',
+      venus: 'UNAVAILABLE',
+      majorRegime: 'UNAVAILABLE',
+      fineTiming: freeze([]),
+      caution: freeze([]),
+    });
+  }
+
+  const structured =
+    transitEvidence.structured &&
+    typeof transitEvidence.structured === 'object'
+      ? transitEvidence.structured
+      : null;
+
+  if (structured) {
+    const jupiterData = structured.jupiter || {};
+    const saturnData = structured.saturn || {};
+    const venusData = structured.venus || {};
+
+    const primaryTriggers = Array.isArray(jupiterData.primaryTriggers)
+      ? jupiterData.primaryTriggers.filter(Boolean)
+      : [];
+
+    const majorTriggers = Array.isArray(jupiterData.majorTriggers)
+      ? jupiterData.majorTriggers.filter(Boolean)
+      : [];
+
+    const secondaryTriggers = Array.isArray(jupiterData.secondaryTriggers)
+      ? jupiterData.secondaryTriggers.filter(Boolean)
+      : [];
+
+    const saturnTriggers = Array.isArray(saturnData.consolidationTriggers)
+      ? saturnData.consolidationTriggers.filter(Boolean)
+      : [];
+
+    const venusTriggers = Array.isArray(venusData.supportTriggers)
+      ? venusData.supportTriggers.filter(Boolean)
+      : [];
+
+    const fineTiming = Array.isArray(structured.fineTiming)
+      ? structured.fineTiming.filter(Boolean).map((item) => freeze({ ...item }))
+      : [];
+
+    let jupiter;
+    let jupiterStrength;
+
+    if (primaryTriggers.length) {
+      jupiter = 'CONFIRMS';
+      jupiterStrength = 'PRIMARY';
+    } else if (majorTriggers.length) {
+      jupiter = 'CONFIRMS';
+      jupiterStrength = 'MAJOR';
+    } else if (secondaryTriggers.length) {
+      jupiter = 'SUPPORT';
+      jupiterStrength = 'SECONDARY';
+    } else {
+      jupiter = 'NOT_CONFIRMED';
+      jupiterStrength = 'NONE';
+    }
+
+    const saturn = saturnTriggers.length
+      ? 'CONFIRMS'
+      : 'NOT_CONFIRMED';
+
+    const saturnStrength = saturnTriggers.length
+      ? 'CONSOLIDATION'
+      : 'NONE';
+
+    const venus = venusTriggers.length
+      ? 'SUPPORT'
+      : 'NEUTRAL';
+
+    const jupiterMajor = jupiter === 'CONFIRMS';
+    const saturnMajor = saturn === 'CONFIRMS';
+
+    const caution = (transitEvidence.rows || [])
+      .filter(
+        (row) =>
+          row &&
+          ['Mars', 'Rahu', 'Ketu'].includes(row.planet) &&
+          (row.caution === true || row.kind === 'CONTEXT')
+      )
+      .map((row) =>
+        freeze({
+          planet: row.planet,
+          kind: row.kind || 'CONTEXT',
+        })
+      );
+
+    if (!caution.length && Number(transitEvidence.caution) > 0) {
+      caution.push(
+        freeze({
+          planet: null,
+          kind: 'CONTEXT',
+        })
+      );
+    }
+
+    return freeze({
+      jupiter,
+      jupiterStrength,
+      jupiterTriggers: freeze({
+        primary: freeze(primaryTriggers),
+        major: freeze(majorTriggers),
+        secondary: freeze(secondaryTriggers),
+      }),
+      saturn,
+      saturnStrength,
+      saturnTriggers: freeze(saturnTriggers),
+      venus,
+      venusTriggers: freeze(venusTriggers),
+      fineTiming: freeze(fineTiming),
+      majorRegime:
+        jupiterMajor && saturnMajor
+          ? 'DUAL_MAJOR'
+          : jupiterMajor
+            ? 'JUPITER_ONLY'
+            : saturnMajor
+              ? 'SATURN_ONLY'
+              : 'NONE',
+      caution: freeze(caution),
+    });
+  }
+
+  // Legacy fallback for existing V1-style transit evidence.
   const jupiter = transitEvidence.jupiter === true;
   const saturn = transitEvidence.saturn === true;
   const venus = transitEvidence.venus === true;
+
   const caution = (transitEvidence.rows || [])
-    .filter((row) => row && ['Mars', 'Rahu', 'Ketu'].includes(row.planet) && (row.caution === true || row.kind === 'CONTEXT'))
-    .map((row) => freeze({ planet: row.planet, kind: row.kind || 'CONTEXT' }));
-  if (!caution.length && Number(transitEvidence.caution) > 0) caution.push(freeze({ planet: null, kind: 'CONTEXT' }));
+    .filter(
+      (row) =>
+        row &&
+        ['Mars', 'Rahu', 'Ketu'].includes(row.planet) &&
+        (row.caution === true || row.kind === 'CONTEXT')
+    )
+    .map((row) =>
+      freeze({
+        planet: row.planet,
+        kind: row.kind || 'CONTEXT',
+      })
+    );
+
+  if (!caution.length && Number(transitEvidence.caution) > 0) {
+    caution.push(
+      freeze({
+        planet: null,
+        kind: 'CONTEXT',
+      })
+    );
+  }
+
   return freeze({
     jupiter: jupiter ? 'CONFIRMS' : 'NOT_CONFIRMED',
+    jupiterStrength: jupiter ? 'LEGACY_MAJOR' : 'NONE',
     saturn: saturn ? 'CONFIRMS' : 'NOT_CONFIRMED',
+    saturnStrength: saturn ? 'LEGACY_CONSOLIDATION' : 'NONE',
     venus: venus ? 'SUPPORT' : 'NEUTRAL',
-    majorRegime: jupiter && saturn ? 'DUAL_MAJOR' : jupiter ? 'JUPITER_ONLY' : saturn ? 'SATURN_ONLY' : 'NONE',
+    majorRegime:
+      jupiter && saturn
+        ? 'DUAL_MAJOR'
+        : jupiter
+          ? 'JUPITER_ONLY'
+          : saturn
+            ? 'SATURN_ONLY'
+            : 'NONE',
+    fineTiming: freeze([]),
     caution: freeze(caution),
   });
 }
+
+
+
+
+
+
+
+
+
+
 
 function agreementState(value, aligned, conditional = []) {
   if (value == null || value === UNAVAILABLE || value === 'UNAVAILABLE') return 'UNAVAILABLE';
