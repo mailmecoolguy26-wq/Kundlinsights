@@ -28,6 +28,51 @@ function result(overrides = {}) {
   return buildMarriageTimingV2({ d1Evidence: d1(), md: 'venus', ad: 'moon', pd: 'jupiter', d9Evidence: reinforcingD9, transitEvidence: majorTransit, ...overrides });
 }
 
+test('Legacy generic support factors alone cannot create STRONG marriage promise', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: [],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'moon',
+        primary: false,
+        supporting: true,
+      },
+      {
+        planet: 'jupiter',
+        primary: false,
+        supporting: true,
+      },
+      {
+        planet: 'saturn',
+        primary: false,
+        supporting: true,
+      },
+    ],
+
+    promiseSupportSignals: [],
+    promiseProtectionSignals: [],
+    promiseObstructionSignals: [],
+  });
+
+  assert.notEqual(promise.state, 'STRONG');
+  assert.equal(promise.state, 'LIMITED');
+});
+
+
+
+
+
+
+
 test('H7 lord plus multiple independent marriage supports can create STRONG promise even without an H7 occupant', () => {
   const promise = buildMarriagePromise({
     seventhHouse: {

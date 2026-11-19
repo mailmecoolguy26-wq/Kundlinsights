@@ -207,14 +207,14 @@ function buildMarriagePromise(d1Evidence) {
     state = 'OBSTRUCTED';
   } else if (
     hasLord &&
-    support.length >= 2
+   explicitSupport.length >= 2
   ) {
     state = 'STRONG';
   } else if (
     hasLord &&
     (
       additionalDirect ||
-      support.length >= 1
+     explicitSupport.length >= 1
     )
   ) {
     state = 'MODERATE';
