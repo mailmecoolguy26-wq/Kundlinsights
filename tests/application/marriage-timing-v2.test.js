@@ -28,6 +28,321 @@ function result(overrides = {}) {
   return buildMarriageTimingV2({ d1Evidence: d1(), md: 'venus', ad: 'moon', pd: 'jupiter', d9Evidence: reinforcingD9, transitEvidence: majorTransit, ...overrides });
 }
 
+test('H7 lord plus multiple independent marriage supports can create STRONG promise even without an H7 occupant', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: [],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'H2_H7_CONNECTION',
+      'VENUS_MARRIAGE_SUPPORT',
+      'JUPITER_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [
+      'JUPITER_PROTECTION',
+    ],
+
+    promiseObstructionSignals: [
+      'SATURN_INFLUENCE_H7',
+    ],
+  });
+
+  assert.equal(promise.state, 'STRONG');
+});
+
+
+
+
+
+
+test('Marriage promise becomes STRONG only with multiple independent support signals', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    marriageEventHouses: {
+      2: {
+        lord: 'mars',
+        occupants: ['jupiter'],
+      },
+      7: {
+        lord: 'mercury',
+        occupants: ['venus'],
+      },
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'jupiter',
+        primary: false,
+        supporting: true,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'H2_FAMILY_SUPPORT',
+      'VENUS_MARRIAGE_SUPPORT',
+      'JUPITER_PROTECTION',
+    ],
+
+    promiseProtectionSignals: [
+      'JUPITER_PROTECTION',
+    ],
+
+    promiseObstructionSignals: [],
+  });
+
+  assert.equal(promise.state, 'STRONG');
+  assert.ok(promise.support.length >= 2);
+  assert.equal(promise.obstruction.length, 0);
+});
+
+test('Marriage promise remains MODERATE when there is clear H7 promise but support is not broad enough for STRONG', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [],
+    promiseObstructionSignals: [],
+  });
+
+  assert.equal(promise.state, 'MODERATE');
+});
+
+test('Marriage promise is LIMITED when only a defensible primary marriage axis is present', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: [],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [],
+    promiseProtectionSignals: [],
+    promiseObstructionSignals: [],
+  });
+
+  assert.equal(promise.state, 'LIMITED');
+});
+
+test('Marriage promise becomes OBSTRUCTED when repeated obstruction affects both H2 and H7 axes', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [],
+
+    promiseObstructionSignals: [
+      'RETROGRADE_INFLUENCE_H2',
+      'RETROGRADE_INFLUENCE_H7',
+    ],
+  });
+
+  assert.equal(promise.state, 'OBSTRUCTED');
+  assert.equal(promise.obstruction.length, 2);
+});
+
+test('A single Saturn or retrograde obstruction signal does not automatically make promise OBSTRUCTED', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [],
+
+    promiseObstructionSignals: [
+      'RETROGRADE_INFLUENCE_H7',
+    ],
+  });
+
+  assert.notEqual(promise.state, 'OBSTRUCTED');
+  assert.equal(promise.state, 'MODERATE');
+});
+
+test('Protection can offset isolated obstruction but cannot erase repeated structural obstruction', () => {
+  const isolated = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [
+      'JUPITER_PROTECTION',
+    ],
+
+    promiseObstructionSignals: [
+      'RETROGRADE_INFLUENCE_H7',
+    ],
+  });
+
+  assert.equal(isolated.state, 'MODERATE');
+
+  const repeated = buildMarriagePromise({
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+    ],
+
+    promiseProtectionSignals: [
+      'JUPITER_PROTECTION',
+    ],
+
+    promiseObstructionSignals: [
+      'RETROGRADE_INFLUENCE_H2',
+      'RETROGRADE_INFLUENCE_H7',
+      'PAAP_KARTARI_H7',
+    ],
+  });
+
+  assert.equal(repeated.state, 'OBSTRUCTED');
+});
+
+test('Marriage promise uses INSUFFICIENT_EVIDENCE when no defensible marriage promise exists', () => {
+  const promise = buildMarriagePromise({
+    seventhHouse: {
+      lord: null,
+      occupants: [],
+    },
+
+    factors: [],
+
+    promiseSupportSignals: [],
+    promiseProtectionSignals: [],
+    promiseObstructionSignals: [],
+  });
+
+  assert.equal(
+    promise.state,
+    'INSUFFICIENT_EVIDENCE'
+  );
+});
+
+
+
+
+
+
+
 test('D1 promise requires H7 lord plus an additional structural H7 signal', () => {
   assert.equal(buildMarriagePromise(d1({ occupants: [], support: [] })).state, 'LIMITED');
   assert.equal(buildMarriagePromise(d1()).state, 'MODERATE');
@@ -35,7 +350,7 @@ test('D1 promise requires H7 lord plus an additional structural H7 signal', () =
 
 test('Venus and Jupiter support without structural H7 evidence cannot create MODERATE promise', () => {
   const evidence = { seventhHouse: { lord: null, occupants: [] }, factors: [{ planet: 'venus', supporting: true }, { planet: 'jupiter', supporting: true }] };
-  assert.equal(buildMarriagePromise(evidence).state, 'INSUFFICIENT');
+  assert.equal(buildMarriagePromise(evidence).state, 'INSUFFICIENT_EVIDENCE');
 });
 test('Marriage activator registry recognises H2/H4/H7/H9 lords as valid activators', () => {
   const evidence = {

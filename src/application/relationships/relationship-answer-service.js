@@ -185,53 +185,348 @@ function d1Facts(houses, bodies) {
     });
   }
 }
-
-
-
 function d1Evidence(houses, bodies = null) {
-  const candidates = [...new Set([...houses.planetaryAssignments.map((entry) => id(entry.body)), ...houses.houses.map((house) => id(house.rashiHouseLord)), 'venus', 'jupiter'])];
-  const factors = candidates.map((planet) => relationshipFactor(houses, planet));
-  const seventh = factors.filter((factor) => factor.primary || relatedToSeventh(houses, factor.planet));
-  const venus = factors.find((factor) => factor.planet === 'venus'), jupiter = factors.find((factor) => factor.planet === 'jupiter');
-  const constructiveSignals = factors.filter((factor) => factor.primary || (factor.supporting && relatedToSeventh(houses, factor.planet))).map((factor) => factor.planet);
-  const cautionSignals = factors.filter((factor) => factor.context && !factor.primary && !factor.supporting).map((factor) => factor.planet);
-const marriageEventHouses = Object.fromEntries(
-  [2, 4, 7, 9].map((houseNumber) => {
-    const house = houses.houses.find(
-      (item) => item.houseNumber === houseNumber
+  const candidates = [
+    ...new Set([
+      ...houses.planetaryAssignments.map(
+        (entry) => id(entry.body)
+      ),
+      ...houses.houses.map(
+        (house) => id(house.rashiHouseLord)
+      ),
+      'venus',
+      'jupiter',
+    ]),
+  ];
+
+  const factors = candidates.map(
+    (planet) => relationshipFactor(houses, planet)
+  );
+
+  const seventh = factors.filter(
+    (factor) =>
+      factor.primary ||
+      relatedToSeventh(houses, factor.planet)
+  );
+
+  const venus = factors.find(
+    (factor) => factor.planet === 'venus'
+  );
+
+  const jupiter = factors.find(
+    (factor) => factor.planet === 'jupiter'
+  );
+
+  const constructiveSignals = factors
+    .filter(
+      (factor) =>
+        factor.primary ||
+        (
+          factor.supporting &&
+          relatedToSeventh(
+            houses,
+            factor.planet
+          )
+        )
+    )
+    .map((factor) => factor.planet);
+
+  const cautionSignals = factors
+    .filter(
+      (factor) =>
+        factor.context &&
+        !factor.primary &&
+        !factor.supporting
+    )
+    .map((factor) => factor.planet);
+
+  const marriageEventHouses =
+    Object.fromEntries(
+      [2, 4, 7, 9].map((houseNumber) => {
+        const house = houses.houses.find(
+          (item) =>
+            item.houseNumber === houseNumber
+        );
+
+        const occupants =
+          houses.planetaryAssignments
+            .filter(
+              (entry) =>
+                entry.rashiHouseNumber ===
+                houseNumber
+            )
+            .map((entry) => entry.body);
+
+        return [
+          houseNumber,
+          freeze({
+            house: houseNumber,
+            lord: house
+              ? house.rashiHouseLord
+              : null,
+            occupants: freeze(occupants),
+          }),
+        ];
+      })
     );
 
-    const occupants = houses.planetaryAssignments
-      .filter((entry) => entry.rashiHouseNumber === houseNumber)
-      .map((entry) => entry.body);
+  const marriageKarakas =
+    freeze(['venus', 'jupiter']);
 
-    return [
-      houseNumber,
-      freeze({
-        house: houseNumber,
-        lord: house ? house.rashiHouseLord : null,
-        occupants: freeze(occupants)
-      })
-    ];
-  })
-);
+  /*
+   * Raw chart facts are calculated once and then
+   * translated into marriage-specific promise
+   * evidence below.
+   */
+  const facts = d1Facts(houses, bodies);
 
-const marriageKarakas = freeze(['venus', 'jupiter']);
+  const promiseSupportSignals = [];
+  const promiseProtectionSignals = [];
+  const promiseObstructionSignals = [];
 
+  const addUnique = (list, signal) => {
+    if (
+      signal &&
+      !list.includes(signal)
+    ) {
+      list.push(signal);
+    }
+  };
 
+  const seventhLord = id(
+    marriageEventHouses[7].lord
+  );
 
+  const secondLord = id(
+    marriageEventHouses[2].lord
+  );
 
+  const relationships =
+    facts.marriageEventLordRelationships ||
+    {};
 
+  const hasRelationshipToHouseLord = (
+    planet,
+    houseNumber,
+    lord
+  ) =>
+    (relationships[id(planet)] || []).some(
+      (item) =>
+        item.withHouse === houseNumber &&
+        id(item.withLord) === id(lord) &&
+        [
+          'CONJUNCTION',
+          'ASPECT',
+          'DISPOSITOR',
+        ].includes(item.type)
+    );
 
+  /*
+   * H2 lord connected with H7 lord supports
+   * family formation through the marriage axis.
+   */
+  if (
+    secondLord &&
+    seventhLord &&
+    (
+      hasRelationshipToHouseLord(
+        secondLord,
+        7,
+        seventhLord
+      ) ||
+      hasRelationshipToHouseLord(
+        seventhLord,
+        2,
+        secondLord
+      )
+    )
+  ) {
+    addUnique(
+      promiseSupportSignals,
+      'H2_H7_CONNECTION'
+    );
+  }
 
+  /*
+   * Venus is the natural marriage karaka.
+   * It becomes explicit promise support when
+   * connected with the seventh-house lord.
+   */
+  if (
+    seventhLord &&
+    hasRelationshipToHouseLord(
+      'venus',
+      7,
+      seventhLord
+    )
+  ) {
+    addUnique(
+      promiseSupportSignals,
+      'VENUS_MARRIAGE_SUPPORT'
+    );
+  }
 
+  /*
+   * Jupiter connected with the seventh-house
+   * lord is treated as protective/supportive
+   * evidence, not as a replacement for H7 promise.
+   */
+  if (
+    seventhLord &&
+    hasRelationshipToHouseLord(
+      'jupiter',
+      7,
+      seventhLord
+    )
+  ) {
+    addUnique(
+      promiseSupportSignals,
+      'JUPITER_MARRIAGE_SUPPORT'
+    );
 
+    addUnique(
+      promiseProtectionSignals,
+      'JUPITER_PROTECTION'
+    );
+  }
 
+  /*
+   * Saturn influencing H7 is a delay/caution
+   * modifier. A single Saturn signal must not
+   * automatically deny or obstruct marriage.
+   */
+  const saturnInfluencesH7 =
+    (facts.aspects || []).some(
+      (aspect) =>
+        id(aspect.fromBody) === 'saturn' &&
+        (
+          aspect.targetHouseNumber === 7 ||
+          (aspect.targetBodies || []).some(
+            (target) =>
+              id(target.body) === seventhLord
+          )
+        )
+    );
 
-  const state = seventh.length >= 2 && constructiveSignals.length >= 2 ? 'CONSTRUCTIVE' : seventh.length ? 'LIMITED' : 'WEAK';
-  return freeze({ state,marriageEventHouses: freeze(marriageEventHouses),
-marriageKarakas, seventhHouse: freeze({ house: 7, lord: houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord, occupants: freeze(houses.planetaryAssignments.filter((entry) => entry.rashiHouseNumber === 7).map((entry) => entry.body)) }), venus: venus || null, jupiter: jupiter || null, factors: freeze(factors), ...d1Facts(houses, bodies), constructiveSignals: freeze(constructiveSignals), cautionSignals: freeze(cautionSignals), primaryHouses: PRIMARY, supportingHouses: SUPPORT, contextHouses: CONTEXT });
+  if (saturnInfluencesH7) {
+    addUnique(
+      promiseObstructionSignals,
+      'SATURN_INFLUENCE_H7'
+    );
+  }
+
+  /*
+   * Retrograde influence on the H2/H7 lords
+   * is treated as delay/obstruction evidence.
+   * Repeated evidence across both axes is what
+   * may escalate to structural obstruction.
+   */
+  const stateFor = (planet) =>
+    Object.values(
+      facts.planetaryState || {}
+    ).find(
+      (state) =>
+        id(state && state.body) === id(planet)
+    );
+
+  const secondLordState =
+    stateFor(secondLord);
+
+  const seventhLordState =
+    stateFor(seventhLord);
+
+  if (
+    secondLordState &&
+    secondLordState.motion &&
+    secondLordState.motion.isRetrograde
+  ) {
+    addUnique(
+      promiseObstructionSignals,
+      'RETROGRADE_INFLUENCE_H2'
+    );
+  }
+
+  if (
+    seventhLordState &&
+    seventhLordState.motion &&
+    seventhLordState.motion.isRetrograde
+  ) {
+    addUnique(
+      promiseObstructionSignals,
+      'RETROGRADE_INFLUENCE_H7'
+    );
+  }
+
+  const state =
+    seventh.length >= 2 &&
+    constructiveSignals.length >= 2
+      ? 'CONSTRUCTIVE'
+      : seventh.length
+        ? 'LIMITED'
+        : 'WEAK';
+
+  return freeze({
+    state,
+
+    marriageEventHouses:
+      freeze(marriageEventHouses),
+
+    marriageKarakas,
+
+    seventhHouse: freeze({
+      house: 7,
+      lord:
+        houses.houses.find(
+          (house) =>
+            house.houseNumber === 7
+        ).rashiHouseLord,
+
+      occupants: freeze(
+        houses.planetaryAssignments
+          .filter(
+            (entry) =>
+              entry.rashiHouseNumber === 7
+          )
+          .map((entry) => entry.body)
+      ),
+    }),
+
+    venus: venus || null,
+    jupiter: jupiter || null,
+
+    factors: freeze(factors),
+
+    ...facts,
+
+    promiseSupportSignals:
+      freeze(promiseSupportSignals),
+
+    promiseProtectionSignals:
+      freeze(promiseProtectionSignals),
+
+    promiseObstructionSignals:
+      freeze(promiseObstructionSignals),
+
+    constructiveSignals:
+      freeze(constructiveSignals),
+
+    cautionSignals:
+      freeze(cautionSignals),
+
+    primaryHouses: PRIMARY,
+    supportingHouses: SUPPORT,
+    contextHouses: CONTEXT,
+  });
 }
+
+
+
+
+
+
+
+
+
 function d9Evidence(natal) {
   try {
     const chart = calculateChartCoordinates(natal, 'd9');
