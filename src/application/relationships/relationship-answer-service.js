@@ -37,18 +37,157 @@ function relationshipFactor(houses, planet) {
   return freeze({ planet: id(planet), houses: freeze(housesTouched), primary: housesTouched.includes(7), supporting: housesTouched.some((house) => SUPPORT.includes(house)), context: housesTouched.some((house) => CONTEXT.includes(house)), placementHouse: placement || null, lordships: freeze(lords) });
 }
 function relatedToSeventh(houses, planet) { const seventhLord = id(houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord), placement = placements(houses); return id(planet) === seventhLord || placement.get(id(planet)) === 7 || placement.get(id(planet)) === placement.get(seventhLord); }
+
 function d1Facts(houses, bodies) {
-  if (!bodies) return freeze({ associations: freeze([]), aspects: freeze([]), planetaryState: freeze({}) });
+  if (!bodies) {
+    return freeze({
+      associations: freeze([]),
+      aspects: freeze([]),
+      planetaryState: freeze({}),
+      marriageEventLordRelationships: freeze({}),
+    });
+  }
+
   try {
-    const seventhLord = id(houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord);
+    const seventhLord = id(
+      houses.houses.find((house) => house.houseNumber === 7).rashiHouseLord
+    );
+
     const relevant = new Set([seventhLord, 'venus', 'jupiter']);
-    const associations = calculateNatalSameRashiAssociations({ bodies }).associations.filter((item) => item.pair.some((planet) => relevant.has(id(planet))));
-    const aspects = calculateGrahaDrishti({ bodies, houses }).rashiAspects.filter((item) => item.targetHouseNumber === 7 || relevant.has(id(item.fromBody)) || item.targetBodies.some((body) => relevant.has(id(body.body))));
+
+    const allAssociations =
+      calculateNatalSameRashiAssociations({ bodies }).associations;
+
+    const allAspects =
+      calculateGrahaDrishti({ bodies, houses }).rashiAspects;
+
+    const associations = allAssociations.filter((item) =>
+      item.pair.some((planet) => relevant.has(id(planet)))
+    );
+
+    const aspects = allAspects.filter(
+      (item) =>
+        item.targetHouseNumber === 7 ||
+        relevant.has(id(item.fromBody)) ||
+        item.targetBodies.some((body) =>
+          relevant.has(id(body.body))
+        )
+    );
+
     const allStates = evaluatePlanetaryState({ bodies }).bodies;
-    const planetaryState = Object.fromEntries(Object.entries(allStates).filter(([planet]) => relevant.has(id(planet))));
-    return freeze({ associations: freeze(associations), aspects: freeze(aspects), planetaryState: freeze(planetaryState) });
-  } catch (_) { return freeze({ associations: freeze([]), aspects: freeze([]), planetaryState: freeze({}) }); }
+
+    const planetaryState = Object.fromEntries(
+      Object.entries(allStates).filter(([planet]) =>
+        relevant.has(id(planet))
+      )
+    );
+
+    const marriageEventLordRelationships = {};
+
+    const addRelationship = (
+      planet,
+      type,
+      withHouse,
+      withLord
+    ) => {
+      const planetKey = id(planet);
+      const lordKey = id(withLord);
+
+      if (
+        !planetKey ||
+        !lordKey ||
+        planetKey === lordKey
+      ) {
+        return;
+      }
+
+      if (!marriageEventLordRelationships[planetKey]) {
+        marriageEventLordRelationships[planetKey] = [];
+      }
+
+      const exists =
+        marriageEventLordRelationships[planetKey].some(
+          (item) =>
+            item.type === type &&
+            item.withHouse === withHouse &&
+            item.withLord === lordKey
+        );
+
+      if (!exists) {
+        marriageEventLordRelationships[planetKey].push(
+          freeze({
+            type,
+            withHouse,
+            withLord: lordKey,
+          })
+        );
+      }
+    };
+
+    for (const houseNumber of [2, 4, 7, 9]) {
+      const house = houses.houses.find(
+        (item) => item.houseNumber === houseNumber
+      );
+
+      if (!house) continue;
+
+      const marriageLord = id(house.rashiHouseLord);
+
+      for (const association of allAssociations) {
+        const pair = (association.pair || []).map(id);
+
+        if (!pair.includes(marriageLord)) continue;
+
+        for (const planet of pair) {
+          if (planet !== marriageLord) {
+            addRelationship(
+              planet,
+              'CONJUNCTION',
+              houseNumber,
+              marriageLord
+            );
+          }
+        }
+      }
+
+      for (const aspect of allAspects) {
+        const targetsMarriageLord = (
+          aspect.targetBodies || []
+        ).some(
+          (target) => id(target.body) === marriageLord
+        );
+
+        if (targetsMarriageLord) {
+          addRelationship(
+            aspect.fromBody,
+            'ASPECT',
+            houseNumber,
+            marriageLord
+          );
+        }
+      }
+    }
+
+    return freeze({
+      associations: freeze(associations),
+      aspects: freeze(aspects),
+      planetaryState: freeze(planetaryState),
+      marriageEventLordRelationships: freeze(
+        marriageEventLordRelationships
+      ),
+    });
+  } catch (_) {
+    return freeze({
+      associations: freeze([]),
+      aspects: freeze([]),
+      planetaryState: freeze({}),
+      marriageEventLordRelationships: freeze({}),
+    });
+  }
 }
+
+
+
 function d1Evidence(houses, bodies = null) {
   const candidates = [...new Set([...houses.planetaryAssignments.map((entry) => id(entry.body)), ...houses.houses.map((house) => id(house.rashiHouseLord)), 'venus', 'jupiter'])];
   const factors = candidates.map((planet) => relationshipFactor(houses, planet));
