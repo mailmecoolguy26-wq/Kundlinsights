@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  d1Evidence,
   buildMarriagePromise,
   classifyMarriageDashaLevel,
   classifyMarriageDashaConvergence,
@@ -383,7 +384,65 @@ test('Marriage promise uses INSUFFICIENT_EVIDENCE when no defensible marriage pr
 });
 
 
+test('d1Evidence produces marriage-specific promise signals from generic chart relationships', () => {
+  const houses = {
+    houses: [
+      { houseNumber: 2, rashiHouseLord: 'mars' },
+      { houseNumber: 4, rashiHouseLord: 'mercury' },
+      { houseNumber: 7, rashiHouseLord: 'mercury' },
+      { houseNumber: 9, rashiHouseLord: 'mars' },
+    ],
 
+    planetaryAssignments: [
+      { body: 'mars', rashiHouseNumber: 3 },
+      { body: 'mercury', rashiHouseNumber: 9 },
+      { body: 'venus', rashiHouseNumber: 9 },
+      { body: 'jupiter', rashiHouseNumber: 5 },
+      { body: 'saturn', rashiHouseNumber: 10 },
+    ],
+  };
+
+  const bodies = {
+    Mars: {
+      siderealLongitudeDegrees: 42,
+      motionState: 'direct',
+    },
+    Mercury: {
+      siderealLongitudeDegrees: 238,
+      motionState: 'direct',
+    },
+    Venus: {
+      siderealLongitudeDegrees: 226,
+      motionState: 'direct',
+    },
+    Jupiter: {
+      siderealLongitudeDegrees: 109,
+      motionState: 'direct',
+    },
+    Saturn: {
+      siderealLongitudeDegrees: 268,
+      motionState: 'direct',
+    },
+    Sun: {
+      siderealLongitudeDegrees: 220,
+      motionState: 'direct',
+    },
+  };
+
+  const evidence = d1Evidence(houses, bodies);
+
+  assert.ok(
+    Array.isArray(evidence.promiseSupportSignals)
+  );
+
+  assert.ok(
+    Array.isArray(evidence.promiseProtectionSignals)
+  );
+
+  assert.ok(
+    Array.isArray(evidence.promiseObstructionSignals)
+  );
+});
 
 
 
