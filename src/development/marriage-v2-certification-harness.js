@@ -49,9 +49,45 @@ function validateCohort(input) {
   if (!input || Object.keys(input).some((key) => key !== 'profiles') || !Array.isArray(input.profiles) || !input.profiles.length) throw new TypeError('Marriage certification requires a non-empty profiles array.');
   const keys = new Set(); let eventNumber = 0;
   const profiles = input.profiles.map((profile, index) => {
-    if (!profile || Object.keys(profile).some((key) => !['profileKey', 'birthData', 'events'].includes(key)) || typeof profile.profileKey !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(profile.profileKey) || keys.has(profile.profileKey) || !Array.isArray(profile.events)) throw new TypeError('Each profile requires a unique anonymous profileKey, birthData, and events.');
+    if (!profile || Object.keys(profile).some((key) => !['profileKey', 'birthData', 'events', 'controls'].includes(key)) || typeof profile.profileKey !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(profile.profileKey) || keys.has(profile.profileKey) || !Array.isArray(profile.events)) throw new TypeError('Each profile requires a unique anonymous profileKey, birthData, and events.');
     keys.add(profile.profileKey);
     const events = [];
+
+const controls = Array.isArray(profile.controls)
+  ? profile.controls.map((control) => {
+      if (
+        !control ||
+        Object.keys(control).some(
+          (key) => !['start', 'end'].includes(key)
+        )
+      ) {
+        throw new TypeError(
+          'Negative controls contain unsupported fields.'
+        );
+      }
+
+      const start = Date.parse(`${control.start}T00:00:00.000Z`);
+      const endInclusive = Date.parse(`${control.end}T00:00:00.000Z`);
+
+      if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(endInclusive) ||
+        start > endInclusive
+      ) {
+        throw new TypeError(
+          'Negative controls require valid start and end dates.'
+        );
+      }
+
+      return freeze({
+        start: iso(start),
+        end: iso(endInclusive + DAY),
+      });
+    })
+  : [];
+
+
+
     for (const event of profile.events) {
       if (!event || Object.keys(event).some((key) => !['eventType', 'eventDate'].includes(key)) || typeof event.eventType !== 'string') throw new TypeError('Life events contain unsupported fields.');
       if (!SUPPORTED_EVENTS.has(event.eventType)) continue;
@@ -59,7 +95,7 @@ function validateCohort(input) {
       eventNumber += 1;
       events.push(freeze({ eventRef: `event-${String(eventNumber).padStart(3, '0')}`, eventType: event.eventType, precision: event.eventDate.precision, interval: eventInterval(event.eventDate) }));
     }
-    return freeze({ profileLabel: `profile-${String(index + 1).padStart(3, '0')}`, birthData: validateBirthData(profile.birthData), events: freeze(events) });
+    return freeze({ profileLabel: `profile-${String(index + 1).padStart(3, '0')}`, birthData: validateBirthData(profile.birthData), events: freeze(events), controls: freeze(controls), });
   });
   if (!eventNumber) throw new TypeError('Marriage certification requires at least one supported ENGAGEMENT or MARRIAGE event.');
   return freeze({ profiles: freeze(profiles) });
@@ -70,6 +106,63 @@ function overlaps(candidate, interval) {
   const intervalOverlap = Date.parse(candidate.start) < Date.parse(interval.end) && Date.parse(interval.start) < Date.parse(candidate.end);
   return intervalOverlap || interval.samples.some((sample) => Date.parse(candidate.start) <= Date.parse(sample) && Date.parse(sample) < Date.parse(candidate.end));
 }
+
+function supportiveDurationDays(candidates, interval) {
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const rangeStart = Date.parse(interval.start);
+  const rangeEnd = Date.parse(interval.end);
+
+  if (
+    !Number.isFinite(rangeStart) ||
+    !Number.isFinite(rangeEnd) ||
+    rangeStart >= rangeEnd
+  ) {
+    return 0;
+  }
+
+  const segments = candidates
+    .map((candidate) => ({
+      start: Math.max(
+        Date.parse(candidate.start),
+        rangeStart
+      ),
+      end: Math.min(
+        Date.parse(candidate.end),
+        rangeEnd
+      ),
+    }))
+    .filter((segment) =>
+      Number.isFinite(segment.start) &&
+      Number.isFinite(segment.end) &&
+      segment.start < segment.end
+    )
+    .sort((a, b) => a.start - b.start);
+
+  const merged = [];
+
+  for (const segment of segments) {
+    const prior = merged.at(-1);
+
+    if (prior && segment.start <= prior.end) {
+      prior.end = Math.max(prior.end, segment.end);
+    } else {
+      merged.push({ ...segment });
+    }
+  }
+
+  const totalMs = merged.reduce(
+    (total, segment) =>
+      total + segment.end - segment.start,
+    0
+  );
+
+  return totalMs / dayMs;
+}
+
+
+
+
 
 function uniqueCandidates(values) {
   const byKey = new Map();
@@ -95,6 +188,7 @@ function coalesceV2Candidates(items) {
       prior.classification === item.classification &&
       prior.promise === item.promise &&
       prior.convergence === item.convergence &&
+prior.pd === item.pd &&
       prior.d9 === item.d9 &&
       prior.transitRegime === item.transitRegime;
 
@@ -112,28 +206,201 @@ function coalesceV2Candidates(items) {
   return freeze(result);
 }
 
-function evaluationRange(events) {
-  const starts = events.map((event) => Date.parse(event.interval.start));
-  const ends = events.map((event) => Date.parse(event.interval.end));
-  return freeze({ start: iso(Math.min(...starts)), end: iso(Math.max(...ends)) });
+function evaluationRange(events, controls = []) {
+  const starts = [
+    ...events.map((event) =>
+      Date.parse(event.interval.start)
+    ),
+    ...controls.map((control) =>
+      Date.parse(control.start)
+    ),
+  ];
+
+  const ends = [
+    ...events.map((event) =>
+      Date.parse(event.interval.end)
+    ),
+    ...controls.map((control) =>
+      Date.parse(control.end)
+    ),
+  ];
+
+  return freeze({
+    start: iso(Math.min(...starts)),
+    end: iso(Math.max(...ends)),
+  });
+}
+function evaluateCoverage(
+  events,
+  v1Candidates,
+  v2Candidates,
+  profileLabel
+) {
+  return freeze(
+    events.map((event) => {
+      const matchingV2 = v2Candidates.filter(
+        (candidate) =>
+          candidate.customerFacing === true &&
+          overlaps(candidate, event.interval)
+      );
+
+      return freeze({
+        profile: profileLabel,
+        eventRef: event.eventRef,
+        eventType: event.eventType,
+        precision: event.precision,
+
+        v1Covered: v1Candidates.some(
+          (candidate) =>
+            overlaps(candidate, event.interval)
+        ),
+
+        v2Covered: matchingV2.length > 0,
+
+        v2Matches: freeze(
+          matchingV2.map((candidate) =>
+            freeze({
+              classification: candidate.classification,
+              promise: candidate.promise,
+              convergence: candidate.convergence,
+              pd: candidate.pd,
+              d9: candidate.d9,
+              transitRegime: candidate.transitRegime,
+            })
+          )
+        ),
+      });
+    })
+  );
 }
 
-function evaluateCoverage(events, v1Candidates, v2Candidates, profileLabel) {
-  return freeze(events.map((event) => freeze({
-    profile: profileLabel,
-    eventRef: event.eventRef,
-    eventType: event.eventType,
-    precision: event.precision,
-    v1Covered: v1Candidates.some((candidate) => overlaps(candidate, event.interval)),
-    v2Covered: v2Candidates.some((candidate) => candidate.customerFacing === true && overlaps(candidate, event.interval)),
-  })));
-}
 
+
+
+
+function evaluateControls(
+  controls,
+  v1Candidates,
+  v2Candidates,
+  profileLabel
+) {
+  return freeze(
+    (controls || []).map((control, index) => {
+      const interval = freeze({
+        start: control.start,
+        end: control.end,
+        samples: freeze([]),
+      });
+
+      const matchingV2 = v2Candidates.filter(
+        (candidate) =>
+          candidate.customerFacing === true &&
+          overlaps(candidate, interval)
+      );
+
+
+const controlDurationDays =
+  (Date.parse(interval.end) -
+    Date.parse(interval.start)) /
+  (24 * 60 * 60 * 1000);
+
+const v1SupportiveDays =
+  supportiveDurationDays(v1Candidates, interval);
+
+const v2SupportiveDays =
+  supportiveDurationDays(matchingV2, interval);
+
+
+      return freeze({
+        profile: profileLabel,
+        controlRef:
+          `control-${String(index + 1).padStart(3, '0')}`,
+
+controlDurationDays: round(controlDurationDays),
+
+v1SupportiveDays: round(v1SupportiveDays),
+
+v2SupportiveDays: round(v2SupportiveDays),
+
+v1SupportiveExposurePct: percentage(
+  v1SupportiveDays,
+  controlDurationDays
+),
+
+v2SupportiveExposurePct: percentage(
+  v2SupportiveDays,
+  controlDurationDays
+),
+
+
+        v1FalsePositive:
+          v1Candidates.some((candidate) =>
+            overlaps(candidate, interval)
+          ),
+        v2FalsePositive:
+          v2Candidates.some(
+            (candidate) =>
+              candidate.customerFacing === true &&
+              overlaps(candidate, interval)
+          ),
+
+v2Matches: freeze(
+  matchingV2.map((candidate) =>
+    freeze({
+      classification: candidate.classification,
+      promise: candidate.promise,
+      convergence: candidate.convergence,
+pd: candidate.pd,
+      d9: candidate.d9,
+      transitRegime: candidate.transitRegime,
+    })
+  )
+),
+
+
+    });
+    })
+  );
+}
 function increment(target, key) { target[key || 'UNAVAILABLE'] = (target[key || 'UNAVAILABLE'] || 0) + 1; }
 
 function aggregate(profileReports) {
   const events = profileReports.flatMap((profile) => profile.events);
-  const v1Candidates = profileReports.flatMap((profile) => profile.v1Candidates);
+const controls = profileReports.flatMap(
+  (profile) => profile.controls || []
+);
+
+const v1FalsePositiveControls = controls.filter(
+  (control) => control.v1FalsePositive
+);
+
+const v2FalsePositiveControls = controls.filter(
+  (control) => control.v2FalsePositive
+);
+
+
+const totalControlDays = controls.reduce(
+  (sum, control) =>
+    sum + (control.controlDurationDays || 0),
+  0
+);
+
+const v1SupportiveDays = controls.reduce(
+  (sum, control) =>
+    sum + (control.v1SupportiveDays || 0),
+  0
+);
+
+const v2SupportiveDays = controls.reduce(
+  (sum, control) =>
+    sum + (control.v2SupportiveDays || 0),
+  0
+);
+
+
+
+
+ const v1Candidates = profileReports.flatMap((profile) => profile.v1Candidates);
   const v2Candidates = profileReports.flatMap((profile) => profile.v2Candidates);
   const customerFacing = v2Candidates.filter((candidate) => candidate.customerFacing);
   const v1Covered = events.filter((event) => event.v1Covered);
@@ -155,7 +422,47 @@ function aggregate(profileReports) {
     v2: freeze({ candidateCount: v2Candidates.length, customerFacingCandidateCount: customerFacing.length, backgroundActivationCount: v2Candidates.filter((item) => item.classification === 'BACKGROUND_ACTIVATION').length, supportiveCount: v2Candidates.filter((item) => item.classification === 'SUPPORTIVE').length, supportiveWithConditionsCount: v2Candidates.filter((item) => item.classification === 'SUPPORTIVE_WITH_CONDITIONS').length, coveredEvents: v2Covered.length, coveragePct: percentage(v2Covered.length, events.length) }),
     comparison: freeze({ retainedEvents: retained, lostEvents: lost, gainedEvents: gained, v1OnlyEvents: lost, v2OnlyEvents: gained, candidateReductionPct: v1Candidates.length ? round((v1Candidates.length - customerFacing.length) * 100 / v1Candidates.length) : 0 }),
     v2Breakdown: freeze(breakdown),
-  });
+controls: freeze({
+  total: controls.length,
+  v1FalsePositiveControls:
+    v1FalsePositiveControls.length,
+  v1FalsePositivePct: percentage(
+    v1FalsePositiveControls.length,
+    controls.length
+  ),
+  v2FalsePositiveControls:
+    v2FalsePositiveControls.length,
+  v2FalsePositivePct: percentage(
+    v2FalsePositiveControls.length,
+    controls.length
+  ),
+}),
+exposure: freeze({
+  totalControlDays: round(totalControlDays),
+
+  v1SupportiveDays: round(v1SupportiveDays),
+
+  v2SupportiveDays: round(v2SupportiveDays),
+
+  v1SupportiveExposurePct: percentage(
+    v1SupportiveDays,
+    totalControlDays
+  ),
+
+  v2SupportiveExposurePct: percentage(
+    v2SupportiveDays,
+    totalControlDays
+  ),
+
+  exposureReductionPct: v1SupportiveDays > 0
+    ? round(
+        (v1SupportiveDays - v2SupportiveDays) *
+        100 / v1SupportiveDays
+      )
+    : null,
+}),
+controlResults: freeze(controls),
+});
 }
 
 class MarriageV2CertificationHarness {
@@ -167,13 +474,19 @@ class MarriageV2CertificationHarness {
   async run(input) {
     const cohort = validateCohort(input); const profileReports = [];
     for (const profile of cohort.profiles) {
-      const range = evaluationRange(profile.events);
+      const range = evaluationRange(profile.events,   profile.controls);
       const evidence = await this.evidenceProvider({ birthData: profile.birthData, range });
       if (!evidence || !Array.isArray(evidence.v1Candidates) || !Array.isArray(evidence.v2Candidates)) throw new TypeError('Marriage evidence provider returned an invalid packet.');
       const v1Candidates = uniqueCandidates(evidence.v1Candidates.filter((candidate) => V1_VISIBLE_STATES.has(candidate.state)));
       const v2Candidates = uniqueCandidates(evidence.v2Candidates);
       const publicEvents = evaluateCoverage(profile.events, v1Candidates, v2Candidates, profile.profileLabel);
-      profileReports.push(freeze({ profile: profile.profileLabel, events: freeze(publicEvents), v1Candidates, v2Candidates }));
+const publicControls = evaluateControls(
+  profile.controls,
+  v1Candidates,
+  v2Candidates,
+  profile.profileLabel
+);
+      profileReports.push(freeze({ profile: profile.profileLabel, events: freeze(publicEvents),controls: freeze(publicControls), v1Candidates, v2Candidates }));
     }
     const aggregated = aggregate(profileReports);
     return freeze({ version: REPORT_VERSION, generatedAt: new Date(this.clock()).toISOString(), ...aggregated, events: freeze(profileReports.flatMap((profile) => profile.events)), safeguards: freeze({ localInputOnly: true, productionDatabaseAccess: false, exactBirthDataPersisted: false, exactEventDatesPersisted: false, historyAffectsEligibility: false }) });
@@ -209,15 +522,32 @@ function createLocalMarriageEvidenceProvider({ astronomicalEngine, canonicalSide
       v1Segments.push(freeze({ start, end, parent, parentEvidence: parentResult, pd: freeze({ lord: pd.lord.id, start, end }), refinement: pdResult, d1, d9, transit, sav: freeze({ available: false, confirmation: 'NEUTRAL', policy: 'CONTEXT_ONLY' }), state: v1State, direction: v1State === 'Consolidation' ? 'CONSOLIDATION' : v1State === 'Supportive' ? 'PROGRESSION' : 'IMPROVING', cautionBreak: ['Mixed', 'Cautious', 'Insufficient Evidence'].includes(v1State) }));
       const shadow = buildMarriageTimingV2({ d1Evidence: d1, md: md.lord.id, ad: ad.lord.id, pd: pd.lord.id, d9Evidence: d9, transitEvidence: transit });
 
-
-
-
-
-      v2.push(freeze({ start, end, customerFacing: shadow.customerFacing, classification: shadow.classification, promise: shadow.promise.state, convergence: shadow.dasha.convergence.state, d9: shadow.d9.state, transitRegime: shadow.transit.majorRegime }));
-    }
+v2.push(freeze({
+  start,
+  end,
+  customerFacing: shadow.customerFacing,
+  classification: shadow.classification,
+  promise: shadow.promise.state,
+  convergence: shadow.dasha.convergence.state,
+  pd: shadow.pd.state,
+  d9: shadow.d9.state,
+  transitRegime: shadow.transit.majorRegime,
+}));
+}
     const v1 = coalesce(v1Segments).filter((candidate) => V1_VISIBLE_STATES.has(candidate.state)).map((candidate) => freeze({ start: candidate.start, end: candidate.end, state: candidate.state }));
     return freeze({ v1Candidates: uniqueCandidates(v1), v2Candidates:uniqueCandidates(coalesceV2Candidates(v2)) });
   };
 }
 
-module.exports = { REPORT_VERSION, validateCohort, eventInterval, evaluationRange, evaluateCoverage, overlaps, aggregate, MarriageV2CertificationHarness, createLocalMarriageEvidenceProvider };
+module.exports = {
+  REPORT_VERSION,
+  validateCohort,
+  eventInterval,
+  evaluationRange,
+  evaluateCoverage,
+  overlaps,
+  aggregate,
+  coalesceV2Candidates,
+  MarriageV2CertificationHarness,
+  createLocalMarriageEvidenceProvider,
+};

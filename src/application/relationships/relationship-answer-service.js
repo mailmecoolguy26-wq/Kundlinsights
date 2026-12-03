@@ -3,6 +3,14 @@
 // Relationship & Marriage V1 is evidence-first.  It deliberately describes
 // timing support rather than predicting a spouse, marriage, separation, or
 // relationship outcome.
+const {
+  buildMarriageTimingV2,
+} = require('./marriage-timing-v2');
+
+
+
+
+
 const { calculateRashiHouses } = require('../../bhava');
 const { calculateGocharSnapshot } = require('../../gochar');
 const { calculateVimshottariDasha, SOLAR_RETURN_VIMSHOTTARI_RULESET } = require('../../dasha');
@@ -65,22 +73,25 @@ function d1Facts(houses, bodies) {
       item.pair.some((planet) => relevant.has(id(planet)))
     );
 
-    const aspects = allAspects.filter(
-      (item) =>
-        item.targetHouseNumber === 7 ||
-        relevant.has(id(item.fromBody)) ||
-        item.targetBodies.some((body) =>
-          relevant.has(id(body.body))
-        )
-    );
+const aspects = allAspects.filter(
+  (item) =>
+    [2, 7].includes(item.targetHouseNumber) ||
+    relevant.has(id(item.fromBody)) ||
+    item.targetBodies.some((body) =>
+      relevant.has(id(body.body))
+    )
+);
 
-    const allStates = evaluatePlanetaryState({ bodies }).bodies;
+const allStates = evaluatePlanetaryState({ bodies }).bodies;
 
-    const planetaryState = Object.fromEntries(
-      Object.entries(allStates).filter(([planet]) =>
-        relevant.has(id(planet))
-      )
-    );
+/*
+ * Keep planetary state for all natal planets.
+ * Retrograde influence on H2/H7 can come from
+ * a planet outside the H7/Venus/Jupiter subset.
+ */
+const planetaryState = Object.fromEntries(
+  Object.entries(allStates)
+);
 
     const marriageEventLordRelationships = {};
 
@@ -421,41 +432,101 @@ function d1Evidence(houses, bodies = null) {
    * Repeated evidence across both axes is what
    * may escalate to structural obstruction.
    */
-  const stateFor = (planet) =>
-    Object.values(
-      facts.planetaryState || {}
-    ).find(
-      (state) =>
-        id(state && state.body) === id(planet)
-    );
 
-  const secondLordState =
-    stateFor(secondLord);
+const stateFor = (planet) =>
+  Object.values(
+    facts.planetaryState || {}
+  ).find(
+    (state) =>
+      id(state && state.body) === id(planet)
+  );
 
-  const seventhLordState =
-    stateFor(seventhLord);
+const isRetrograde = (planet) => {
+  const state = stateFor(planet);
 
-  if (
+  return Boolean(
+    state &&
+    state.motion &&
+    state.motion.isRetrograde
+  );
+};
+
+const retrogradeInfluencesAxis = (
+  houseNumber,
+  houseLord
+) =>
+  (facts.aspects || []).some(
+    (aspect) => {
+      const from = id(aspect.fromBody);
+
+      if (!from || !isRetrograde(from)) {
+        return false;
+      }
+
+      const targetsHouse =
+        aspect.targetHouseNumber ===
+        houseNumber;
+
+      const targetsLord =
+        (aspect.targetBodies || []).some(
+          (target) =>
+            id(target.body) ===
+            id(houseLord)
+        );
+
+      return targetsHouse || targetsLord;
+    }
+  );
+
+const secondLordState =
+  stateFor(secondLord);
+
+const seventhLordState =
+  stateFor(seventhLord);
+
+const retrogradeInfluencesH2 =
+  Boolean(
     secondLordState &&
     secondLordState.motion &&
     secondLordState.motion.isRetrograde
-  ) {
-    addUnique(
-      promiseObstructionSignals,
-      'RETROGRADE_INFLUENCE_H2'
-    );
-  }
+  ) ||
+  retrogradeInfluencesAxis(
+    2,
+    secondLord
+  );
 
-  if (
+const retrogradeInfluencesH7 =
+  Boolean(
     seventhLordState &&
     seventhLordState.motion &&
     seventhLordState.motion.isRetrograde
-  ) {
-    addUnique(
-      promiseObstructionSignals,
-      'RETROGRADE_INFLUENCE_H7'
-    );
-  }
+  ) ||
+  retrogradeInfluencesAxis(
+    7,
+    seventhLord
+  );
+
+if (retrogradeInfluencesH2) {
+  addUnique(
+    promiseObstructionSignals,
+    'RETROGRADE_INFLUENCE_H2'
+  );
+}
+
+if (retrogradeInfluencesH7) {
+  addUnique(
+    promiseObstructionSignals,
+    'RETROGRADE_INFLUENCE_H7'
+  );
+}
+
+
+
+
+
+
+
+
 
   const state =
     seventh.length >= 2 &&
@@ -1175,11 +1246,221 @@ function state({ d1, parent, pd, d9, transit, sav }) {
 function samples(segment, now) { const from = Math.max(time(segment.start), time(now)), to = time(segment.end), last = Math.max(from, to - DAY); return [...new Set([from, from + Math.floor((last - from) / 2), last])].map(iso); }
 function persistent(items) { const count = (key) => items.filter((item) => item[key]).length; return freeze({ jupiter: count('jupiter') >= 2, saturn: count('saturn') >= 2, venus: count('venus') >= 2, caution: items.filter((item) => item.caution > 0).length >= 2 }); }
 function candidates(tree, now, houses, d1) { const output = []; const until = time(now) + HORIZON; for (const md of tree.periods || []) for (const ad of md.children || []) { if (end(ad) <= time(now) || start(ad) >= until) continue; const parent = freeze({ md: id(md.lord.id), ad: id(ad.lord.id), mdStart: md.startInstant.utc, mdEnd: md.endInstant.utc, adStart: ad.startInstant.utc, adEnd: ad.endInstant.utc }), evidence = parentEvidence(houses, parent); if (!evidence.eligible || d1.state === 'WEAK') continue; for (const pd of ad.children || []) if (end(pd) > time(now)) output.push(freeze({ start: pd.startInstant.utc, end: pd.endInstant.utc, parent, parentEvidence: evidence, pd: freeze({ lord: id(pd.lord.id), start: pd.startInstant.utc, end: pd.endInstant.utc }), refinement: refinement(houses, pd.lord.id) })); } return freeze(output); }
-function coalesce(items) { const result = []; for (const item of [...items].sort((a, b) => time(a.start) - time(b.start))) { const prior = result.at(-1), regime = (value) => value.transit.majorRegime || String(value.transit.major), merge = prior && time(prior.end) === time(item.start) && prior.parent.adStart === item.parent.adStart && prior.state === item.state && prior.direction === item.direction && !prior.cautionBreak && !item.cautionBreak && regime(prior) === regime(item); if (!merge) result.push(freeze({ ...item, phases: freeze([item]) })); else result[result.length - 1] = freeze({ ...prior, end: item.end, phases: freeze([...prior.phases, item]) }); } return freeze(result); }
+function coalesce(items) { const result = []; for (const item of [...items].sort((a, b) => time(a.start) - time(b.start))) { const prior = result.at(-1), regime = (value) => value.transit.majorRegime || String(value.transit.major),
+ merge = prior && time(prior.end) === time(item.start) &&
+ prior.parent.adStart === item.parent.adStart &&
+prior.state === item.state &&
+ prior.direction === item.direction &&
+ !prior.cautionBreak &&
+ !item.cautionBreak &&
+ regime(prior) === regime(item)
+ && (prior.marriageV2 && prior.marriageV2.classification) === (item.marriageV2 && item.marriageV2.classification);
+ if (!merge) result.push(freeze({ ...item, phases: freeze([item]) }));
+else result[result.length - 1] = freeze({ ...prior, end: item.end, phases: freeze([...prior.phases, item]) }); } return freeze(result); }
 function cautionCount(candidate) { return (candidate.d1.cautionSignals || []).length + Number(candidate.parentEvidence.cautionCount || 0) + Number(candidate.transit.caution || 0) + Number(candidate.refinement.state === 'Weakening'); }
-function rank(left, right) { let value = (STATE_RANK[left.state] ?? 99) - (STATE_RANK[right.state] ?? 99); if (value) return value; value = right.d1.constructiveSignals.length - left.d1.constructiveSignals.length; if (value) return value; value = right.parentEvidence.strength - left.parentEvidence.strength; if (value) return value; value = Number(right.refinement.state === 'Strengthening') - Number(left.refinement.state === 'Strengthening'); if (value) return value; value = Number(left.d9.confirmation !== 'Conflicting') - Number(right.d9.confirmation !== 'Conflicting'); if (value) return value; value = Number(right.transit.major) - Number(left.transit.major); if (value) return value; value = Number(right.sav && right.sav.confirmation === 'AVAILABLE_CONTEXT') - Number(left.sav && left.sav.confirmation === 'AVAILABLE_CONTEXT'); if (value) return value; value = cautionCount(left) - cautionCount(right); if (value) return value; return time(left.start) - time(right.start); }
-function marriageOutlook({ d1, parent, d9, transit, selected }) { if (!selected || d1.state !== 'CONSTRUCTIVE' || !parent.eligible || d9.confirmation === 'Conflicting' || !transit.major) return null; return freeze({ state: 'COMMITMENT_SUPPORTIVE', window: freeze({ start: selected.start, end: selected.end }), message: 'This period is relatively supportive for commitment or marriage-related developments.', limitations: freeze(['NO_GUARANTEED_MARRIAGE', 'NO_EXACT_MARRIAGE_DATE']) }); }
-function selectedMarriageOutlook({ d1, parent, d9, selected }) { return marriageOutlook({ d1, parent: selected ? selected.parentEvidence : parent, d9, transit: selected ? selected.transit : { major: false }, selected }); }
+
+function rank(left, right) {
+  let value =
+    (STATE_RANK[left.state] ?? 99) -
+    (STATE_RANK[right.state] ?? 99);
+
+  if (value) return value;
+
+  const v2Rank = {
+    SUPPORTIVE: 0,
+    SUPPORTIVE_WITH_CONDITIONS: 1,
+    BACKGROUND_ACTIVATION: 2,
+    INSUFFICIENT: 3,
+  };
+
+  value =
+    (v2Rank[
+      left.marriageV2 &&
+      left.marriageV2.classification
+    ] ?? 99) -
+    (v2Rank[
+      right.marriageV2 &&
+      right.marriageV2.classification
+    ] ?? 99);
+
+  if (value) return value;
+
+  value =
+    right.d1.constructiveSignals.length -
+    left.d1.constructiveSignals.length;
+
+  if (value) return value;
+
+  value =
+    right.parentEvidence.strength -
+    left.parentEvidence.strength;
+
+  if (value) return value;
+
+  value =
+    Number(
+      right.refinement.state === 'Strengthening'
+    ) -
+    Number(
+      left.refinement.state === 'Strengthening'
+    );
+
+  if (value) return value;
+
+  value =
+    Number(
+      left.d9.confirmation !== 'Conflicting'
+    ) -
+    Number(
+      right.d9.confirmation !== 'Conflicting'
+    );
+
+  if (value) return value;
+
+  value =
+    Number(right.transit.major) -
+    Number(left.transit.major);
+
+  if (value) return value;
+
+  value =
+    Number(
+      right.sav &&
+      right.sav.confirmation ===
+        'AVAILABLE_CONTEXT'
+    ) -
+    Number(
+      left.sav &&
+      left.sav.confirmation ===
+        'AVAILABLE_CONTEXT'
+    );
+
+  if (value) return value;
+
+  value =
+    cautionCount(left) -
+    cautionCount(right);
+
+  if (value) return value;
+
+  return time(left.start) - time(right.start);
+}
+
+function customerFacingCandidatePool(rankedWindows) {
+  const marriageV2Candidates = rankedWindows.filter(
+    (candidate) => candidate.marriageV2
+  );
+
+  if (!marriageV2Candidates.length) {
+    return freeze([...rankedWindows]);
+  }
+
+  const eligible = marriageV2Candidates.filter(
+    (candidate) => [
+      'SUPPORTIVE',
+      'SUPPORTIVE_WITH_CONDITIONS',
+    ].includes(candidate.marriageV2.classification)
+  );
+
+  return freeze([
+    ...(eligible.length
+      ? eligible
+      : marriageV2Candidates),
+  ]);
+}
+
+
+
+
+
+function marriageOutlook({
+  d1,
+  parent,
+  d9,
+  transit,
+  selected,
+  marriageV2Classification = null,
+  allowConditionalWithoutMajorTransit = false,
+}) {
+  const conditional =
+    marriageV2Classification ===
+    'SUPPORTIVE_WITH_CONDITIONS';
+
+  if (
+    !selected ||
+    d1.state !== 'CONSTRUCTIVE' ||
+    !parent.eligible ||
+    d9.confirmation === 'Conflicting' ||
+    (!transit.major &&
+      !allowConditionalWithoutMajorTransit)
+  ) {
+    return null;
+  }
+
+  return freeze({
+    state: 'COMMITMENT_SUPPORTIVE',
+    ...(marriageV2Classification
+      ? { marriageV2Classification }
+      : {}),
+    window: freeze({
+      start: selected.start,
+      end: selected.end,
+    }),
+    message: conditional
+      ? 'This period may offer conditional support for relationship or commitment-related developments. Practical compatibility and circumstances remain important.'
+      : 'This period is relatively supportive for commitment or marriage-related developments.',
+    limitations: freeze([
+      'NO_GUARANTEED_MARRIAGE',
+      'NO_EXACT_MARRIAGE_DATE',
+      ...(conditional
+        ? ['CONDITIONAL_SUPPORT_ONLY']
+        : []),
+    ]),
+  });
+}
+function selectedMarriageOutlook({
+  d1,
+  parent,
+  d9,
+  selected,
+}) {
+  if (
+    selected &&
+    selected.marriageV2 &&
+    ![
+      'SUPPORTIVE',
+      'SUPPORTIVE_WITH_CONDITIONS',
+    ].includes(
+      selected.marriageV2.classification
+    )
+  ) {
+    return null;
+  }
+
+  const marriageV2Classification =
+    selected && selected.marriageV2
+      ? selected.marriageV2.classification
+      : null;
+
+  return marriageOutlook({
+    d1,
+    parent: selected
+      ? selected.parentEvidence
+      : parent,
+    d9,
+    transit: selected
+      ? selected.transit
+      : { major: false },
+    selected,
+    marriageV2Classification,
+    allowConditionalWithoutMajorTransit:
+      marriageV2Classification ===
+      'SUPPORTIVE_WITH_CONDITIONS',
+  });
+}
+
+
+
 function copy(current) { const values = { Supportive: ['Relationship-related timing is currently supportive.', 'Communicate clearly and do not rush commitment solely because timing appears supportive.'], Improving: ['Relationship timing is becoming more constructive.', 'Focus on emotional consistency and practical expectations.'], Mixed: ['Relationship support and pressure context are both active.', 'Resolve expectations patiently and avoid forcing conclusions.'], Consolidation: ['Relationship timing emphasizes stability, responsibility and commitment.', 'Focus on steady communication and shared practical alignment.'], Cautious: ['Current relationship timing is less clearly supportive.', 'Allow space for reflection and avoid treating timing as a fixed outcome.'], 'Insufficient Evidence': ['Available evidence is not strong enough to identify a clear relationship timing state.', 'Use practical judgment and let relationships develop naturally.'] }; return freeze({ summary: values[current][0], practicalFocus: freeze([values[current][1]]) }); }
 
 // MONTH/YEAR Life Events are uncertainty intervals. These samples summarize
@@ -1215,7 +1496,7 @@ function relationshipTemporalTier(item, now) { return time(item.start) <= time(n
 function relationshipRankingGroup(item, { now, intent } = {}) {
   const cohort = relationshipCandidateCohort(intent);
   if (!cohort || !now) return null;
-  return `relationship:${cohort}:${relationshipTemporalTier(item, now)}:${item.state}:${item.d1 && item.d1.state || 'NONE'}:${item.d1 && item.d1.constructiveSignals && item.d1.constructiveSignals.length || 0}:${item.parentEvidence && item.parentEvidence.state || 'NONE'}:${item.parentEvidence && item.parentEvidence.strength || 0}:${item.refinement && item.refinement.state || 'NONE'}:${item.d9 && item.d9.confirmation || 'NONE'}:${item.transit && item.transit.majorRegime || 'NONE'}:${item.sav && item.sav.confirmation || 'NONE'}:${cautionCount(item)}:${time(item.end) - time(item.start)}`;
+return `relationship:${cohort}:${relationshipTemporalTier(item, now)}:${item.state}:${item.marriageV2 && item.marriageV2.classification || 'NONE'}:${item.d1 && item.d1.state || 'NONE'}:${item.d1 && item.d1.constructiveSignals && item.d1.constructiveSignals.length || 0}:${item.parentEvidence && item.parentEvidence.state || 'NONE'}:${item.parentEvidence && item.parentEvidence.strength || 0}:${item.refinement && item.refinement.state || 'NONE'}:${item.d9 && item.d9.confirmation || 'NONE'}:${item.transit && item.transit.majorRegime || 'NONE'}:${item.sav && item.sav.confirmation || 'NONE'}:${cautionCount(item)}:${time(item.end) - time(item.start)}`;
 }
 function relationshipCalibrationCandidates(windows, options = {}) {
   const ranked = windows && windows._rankingCandidates || windows || [];
@@ -1223,7 +1504,22 @@ function relationshipCalibrationCandidates(windows, options = {}) {
 }
 function publicRelationshipWindow(candidate, now, personalizedTiming = false) {
   if (!candidate) return null;
-  const output = { start: candidate.start, end: candidate.end, state: candidate.state, temporalStatus: relationshipTemporalTier(candidate, now) };
+
+const output = {
+  start: candidate.start,
+  end: candidate.end,
+  state: candidate.state,
+  temporalStatus: relationshipTemporalTier(
+    candidate,
+    now
+  ),
+  marriageV2Classification:
+    candidate.marriageV2 &&
+    candidate.marriageV2.classification
+      ? candidate.marriageV2.classification
+      : null,
+};
+
   if (personalizedTiming) output.personalizedTiming = freeze({ applied: true, summary: 'Among the astrologically supportive relationship periods, this window more closely aligns with timing patterns in your recorded relationship history.' });
   return freeze(output);
 }
@@ -1251,8 +1547,123 @@ class RelationshipAnswerService {
     if (this.entitlements) { const access = await this.entitlements.getReadingEntitlementStatus({ principal, birthProfileId }), premium = access && (access.profilePremium || access.career); if (!premium || premium.eligible !== true) return freeze({ intent, answerability: 'PREMIUM_REQUIRED', state: 'Insufficient Evidence', action: freeze({ type: 'OPEN_PROFILE_PREMIUM', label: 'Unlock TaraVerse Premium' }), ruleVersion: 'relationship-marriage-rules-v1', strongerWindow: null, evidence: null }); }
     const profile = await this.profiles.get({ principal, birthProfileId }); if (!profile || profile.status !== 'active') fail('NOT_FOUND_OR_FORBIDDEN'); const now = new Date(this.clock()).toISOString();
     const natal = this.engine.calculate(birthRequest(profile.birthData)), houses = calculateRashiHouses({ ascendantCanonicalSiderealLongitude: natal.bodies.Ascendant.siderealLongitudeDegrees, bodies: natal.bodies }), d1 = d1Evidence(houses, natal.bodies), d9 = d9Evidence(natal), tree = calculateVimshottariDasha({ birthInstant: natal.instant.utc, moonCanonicalSiderealLongitude: natal.bodies.Moon.siderealLongitudeDegrees, natalSunCanonicalSiderealLongitude: natal.bodies.Sun.siderealLongitudeDegrees, canonicalSiderealSunSampler: this.sampler, rulesetId: SOLAR_RETURN_VIMSHOTTARI_RULESET.id }), period = currentPeriod(tree, now), parent = parentEvidence(houses, period), pd = refinement(houses, period && period.pd), transitBodies = this.engine.calculate(transitRequest(now, profile.birthData)), transit = transitEvidence(calculateGocharSnapshot({ snapshotInstant: now, natalBodies: natal.bodies, natalHouses: houses, transitBodies: transitBodies.bodies }), houses), sav = ashtakavarga(natal, houses), currentState = state({ d1, parent, pd, d9, transit, sav });
-    const records = candidates(tree, now, houses, d1); const evaluated = records.map((segment) => { const sampled = samples(segment, now).map((instant) => transitEvidence(calculateGocharSnapshot({ snapshotInstant: instant, natalBodies: natal.bodies, natalHouses: houses, transitBodies: this.engine.calculate(transitRequest(instant, profile.birthData)).bodies }), houses)), summary = persistent(sampled); const majorRegime = summary.jupiter && summary.saturn ? 'JUPITER_SATURN' : summary.jupiter ? 'JUPITER' : summary.saturn ? 'SATURN' : 'NONE'; const candidateTransit = freeze({ ...summary, major: summary.jupiter || summary.saturn, majorRegime }); const candidateState = state({ d1, parent: segment.parentEvidence, pd: segment.refinement, d9, transit: candidateTransit, sav }); return freeze({ ...segment, d1, d9, sav, transit: candidateTransit, state: candidateState, direction: candidateState === 'Consolidation' ? 'CONSOLIDATION' : candidateState === 'Supportive' ? 'PROGRESSION' : 'IMPROVING', cautionBreak: candidateState === 'Mixed' || candidateState === 'Cautious' || candidateState === 'Insufficient Evidence' }); });
-    const windows = coalesce(evaluated), rankedWindows = [...windows].filter((item) => WINDOW_STATES.includes(item.state)).sort(rank), selected = rankedWindows[0] || null, selection = relationshipWindowSelection(rankedWindows, now), primaryMarriageOutlook = selectedMarriageOutlook({ d1, parent, d9, selected }), events = await this.lifeEvents.getRelevantLifeEvents({ principal, birthProfileId, categories: ['RELATIONSHIPS_FAMILY'] }); const calibration = freeze({ policy: 'CONTEXT_ONLY', events: freeze(events.filter((event) => ['ENGAGEMENT', 'MARRIAGE'].includes(event.eventType) && time(event.eventDate && `${event.eventDate.year}-${String(event.eventDate.month || 1).padStart(2, '0')}-${String(event.eventDate.day || 1).padStart(2, '0')}T00:00:00.000Z`) < time(now)).map((event) => freeze({ lifeEventId: event.lifeEventId, eventType: event.eventType, eventDate: event.eventDate }))) }); const wording = copy(currentState);
+
+const records = candidates(
+  tree,
+  now,
+  houses,
+  d1
+);
+
+const evaluated = records.map((segment) => {
+  const sampled = samples(
+    segment,
+    now
+  ).map((instant) =>
+    transitEvidence(
+      calculateGocharSnapshot({
+        snapshotInstant: instant,
+        natalBodies: natal.bodies,
+        natalHouses: houses,
+        transitBodies: this.engine.calculate(
+          transitRequest(
+            instant,
+            profile.birthData
+          )
+        ).bodies,
+      }),
+      houses
+    )
+  );
+
+  const summary = persistent(sampled);
+
+  const majorRegime =
+    summary.jupiter && summary.saturn
+      ? 'JUPITER_SATURN'
+      : summary.jupiter
+        ? 'JUPITER'
+        : summary.saturn
+          ? 'SATURN'
+          : 'NONE';
+
+  const candidateTransit = freeze({
+    ...summary,
+    major:
+      summary.jupiter ||
+      summary.saturn,
+    majorRegime,
+  });
+
+  const marriageV2 =
+    buildMarriageTimingV2({
+      d1Evidence: {
+        ...d1,
+        d9MarriageActivators:
+          d9 &&
+          d9.d9MarriageActivators
+            ? d9.d9MarriageActivators
+            : {},
+      },
+      md: segment.parent.md,
+      ad: segment.parent.ad,
+      pd:
+        segment.pd &&
+        segment.pd.lord,
+      d9Evidence: d9,
+      transitEvidence: candidateTransit,
+    });
+
+  const candidateState = state({
+    d1,
+    parent:
+      segment.parentEvidence,
+    pd:
+      segment.refinement,
+    d9,
+    transit:
+      candidateTransit,
+    sav,
+  });
+
+  return freeze({
+    ...segment,
+    d1,
+    d9,
+    sav,
+    transit:
+      candidateTransit,
+
+    marriageV2,
+
+    state:
+      candidateState,
+
+    direction:
+      candidateState ===
+      'Consolidation'
+        ? 'CONSOLIDATION'
+        : candidateState ===
+            'Supportive'
+          ? 'PROGRESSION'
+          : 'IMPROVING',
+
+    cautionBreak:
+      candidateState === 'Mixed' ||
+      candidateState === 'Cautious' ||
+      candidateState ===
+        'Insufficient Evidence',
+  });
+});
+
+
+
+
+
+
+
+
+    const windows = coalesce(evaluated), rankedWindows = [...windows].filter((item) => WINDOW_STATES.includes(item.state)).sort(rank), selectableWindows = customerFacingCandidatePool(rankedWindows), selected = selectableWindows[0] || null, selection = relationshipWindowSelection(selectableWindows, now), primaryMarriageOutlook = selectedMarriageOutlook({ d1, parent, d9, selected }), events = await this.lifeEvents.getRelevantLifeEvents({ principal, birthProfileId, categories: ['RELATIONSHIPS_FAMILY'] }); const calibration = freeze({ policy: 'CONTEXT_ONLY', events: freeze(events.filter((event) => ['ENGAGEMENT', 'MARRIAGE'].includes(event.eventType) && time(event.eventDate && `${event.eventDate.year}-${String(event.eventDate.month || 1).padStart(2, '0')}-${String(event.eventDate.day || 1).padStart(2, '0')}T00:00:00.000Z`) < time(now)).map((event) => freeze({ lifeEventId: event.lifeEventId, eventType: event.eventType, eventDate: event.eventDate }))) }); const wording = copy(currentState);
     const internalCalibration = this.calibrationCoordinator && await this.calibrationCoordinator.calibrate({ principal, birthProfileId, adapter: this.calibrationAdapter, primaryCandidates: relationshipCalibrationCandidates(selection, { now, intent }), primaryDomainRulesVersion: RELATIONSHIP_RULESET_VERSION, adapterContext: { intent, primaryRelationshipEvidence: { d1, d9, parent, pd, transit, ashtakavarga: sav }, strongerWindow: selected, marriageOutlook: primaryMarriageOutlook } });
     const personalisedSelection = applyPersonalisedRelationshipWindow(selection, internalCalibration);
     const result = freeze({ intent, answerability: 'SUPPORTED', state: currentState, summary: wording.summary, currentPhase: currentState, strongerWindow: personalisedSelection, marriageOutlook: primaryMarriageOutlook, whatThisCanMean: freeze([wording.summary]), supportiveFactors: freeze(d1.constructiveSignals), cautionFactors: freeze(d1.cautionSignals), practicalFocus: wording.practicalFocus, detailedAstrology: freeze({ timingEvidence: parent, dashaAndTransit: freeze({ currentPeriod: period, transit }), d1RelationshipFoundation: d1, d9Navamsa: d9, ashtakavarga: sav, calibration }), evidence: freeze({ d1, dasha: freeze({ parent, pd, currentPeriod: period }), d9, transit, ashtakavarga: sav, lifeEvents: calibration }), ruleVersion: RELATIONSHIP_RULESET_VERSION, limitations: freeze(['NO_GUARANTEED_MARRIAGE', 'NO_EXACT_MARRIAGE_DATE', 'NO_DIVORCE_OR_BREAKUP_PREDICTION', 'NO_SPOUSE_IDENTITY', 'LIFE_EVENTS_CONTEXT_ONLY']) });
@@ -1261,4 +1672,4 @@ class RelationshipAnswerService {
     return includeInternalCalibration && internalCalibration ? freeze({ ...publicResult, internalCalibration }) : publicResult;
   }
 }
-module.exports = { RelationshipAnswerService, RelationshipIntent, RELATIONSHIP_RULESET_VERSION, relationshipFactor, d1Evidence, d9Evidence, parentEvidence, refinement, transitEvidence, state, candidates, coalesce, rank, marriageOutlook, selectedMarriageOutlook, retrospectiveSampleInstants, reconstructRelationshipRetrospectiveEvidence, relationshipCandidateId, relationshipCandidateCohort, relationshipRankingGroup, relationshipCalibrationCandidates, relationshipWindowSelection, applyPersonalisedRelationshipWindow };
+module.exports = { RelationshipAnswerService, RelationshipIntent, RELATIONSHIP_RULESET_VERSION, relationshipFactor, d1Evidence, d9Evidence, parentEvidence, refinement, transitEvidence, state, candidates, coalesce, rank, customerFacingCandidatePool, marriageOutlook, selectedMarriageOutlook, retrospectiveSampleInstants, reconstructRelationshipRetrospectiveEvidence, relationshipCandidateId, relationshipCandidateCohort, relationshipRankingGroup, relationshipCalibrationCandidates, relationshipWindowSelection, applyPersonalisedRelationshipWindow };

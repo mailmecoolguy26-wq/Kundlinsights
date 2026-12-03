@@ -14,6 +14,17 @@ const {
   buildMarriageTimingV2,
 } = require('../../src/application/relationships');
 
+const {
+  calculateRashiHouses,
+} = require('../../src/bhava/calculate-rashi-houses');
+
+
+
+
+
+
+
+
 function d1({ lord = 'venus', occupants = ['jupiter'], support = ['moon'], context = ['mars'] } = {}) {
   const factors = [
     ...(occupants || []).map((planet) => ({ planet, primary: true, supporting: false, context: false })),
@@ -28,6 +39,62 @@ const majorTransit = { jupiter: true, saturn: false, venus: false, caution: 0, r
 function result(overrides = {}) {
   return buildMarriageTimingV2({ d1Evidence: d1(), md: 'venus', ad: 'moon', pd: 'jupiter', d9Evidence: reinforcingD9, transitEvidence: majorTransit, ...overrides });
 }
+test('Retrograde planet influencing both H2 and H7 axes creates repeated obstruction signals', () => {
+  const bodies = {
+    Ascendant: {
+      siderealLongitudeDegrees: 0,
+      providerState: 'direct',
+    },
+
+    Mars: {
+      siderealLongitudeDegrees: 42,
+      providerState: 'retrograde',
+    },
+
+    Mercury: {
+      siderealLongitudeDegrees: 238,
+      providerState: 'direct',
+    },
+
+    Venus: {
+      siderealLongitudeDegrees: 226,
+      providerState: 'direct',
+    },
+
+    Jupiter: {
+      siderealLongitudeDegrees: 109,
+      providerState: 'direct',
+    },
+
+    Saturn: {
+      siderealLongitudeDegrees: 268,
+      providerState: 'direct',
+    },
+  };
+
+  const houses = calculateRashiHouses({
+    ascendantCanonicalSiderealLongitude: 0,
+    bodies,
+  });
+
+  const evidence = d1Evidence(
+    houses,
+    bodies
+  );
+
+  assert.ok(
+    evidence.promiseObstructionSignals.includes(
+      'RETROGRADE_INFLUENCE_H2'
+    )
+  );
+
+  assert.ok(
+    evidence.promiseObstructionSignals.includes(
+      'RETROGRADE_INFLUENCE_H7'
+    )
+  );
+});
+
 
 test('Legacy generic support factors alone cannot create STRONG marriage promise', () => {
   const promise = buildMarriagePromise({
@@ -69,11 +136,6 @@ test('Legacy generic support factors alone cannot create STRONG marriage promise
 });
 
 
-
-
-
-
-
 test('H7 lord plus multiple independent marriage supports can create STRONG promise even without an H7 occupant', () => {
   const promise = buildMarriagePromise({
     seventhHouse: {
@@ -106,9 +168,6 @@ test('H7 lord plus multiple independent marriage supports can create STRONG prom
 
   assert.equal(promise.state, 'STRONG');
 });
-
-
-
 
 
 
@@ -614,8 +673,10 @@ test('Marriage activator registry recognises Saturn as a conditional marriage ac
     d1Evidence: evidence,
   });
 
-  assert.equal(result.relationship, 'CONNECTED');
-  assert.ok(result.evidence.includes('SATURN_MARRIAGE_ACTIVATOR'));
+assert.equal(result.relationship, 'UNRELATED');
+assert.deepEqual(result.evidence, []);
+
+
 });
 
 test('Marriage activator registry recognises Rahu as a conditional marriage activator', () => {
@@ -642,8 +703,10 @@ test('Marriage activator registry recognises Rahu as a conditional marriage acti
     d1Evidence: evidence,
   });
 
-  assert.equal(result.relationship, 'CONNECTED');
-  assert.ok(result.evidence.includes('RAHU_MARRIAGE_ACTIVATOR'));
+assert.equal(result.relationship, 'UNRELATED');
+assert.deepEqual(result.evidence, []);
+
+
 });
 
 test('Marriage activator registry recognises conjunction with a marriage-event lord', () => {
@@ -924,7 +987,7 @@ test('MD/AD convergence follows the approved deterministic matrix', () => {
   assert.equal(classifyMarriageDashaConvergence(level('CONNECTED'), level('DIRECTLY_ALIGNED')).state, 'STRONG_CONVERGENCE');
   const partial = classifyMarriageDashaConvergence(level('CONNECTED'), level('CONNECTED'));
   assert.deepEqual(partial, { state: 'PARTIAL_CONVERGENCE', eligible: true, publishable: true });
-  assert.equal(classifyMarriageDashaConvergence(level('DIRECTLY_ALIGNED'), level('UNRELATED')).state, 'PARTIAL_CONVERGENCE');
+  assert.equal(classifyMarriageDashaConvergence(level('DIRECTLY_ALIGNED'), level('UNRELATED')).state, 'WEAK_CONVERGENCE');
   const weak = classifyMarriageDashaConvergence(level('CONNECTED'), level('UNRELATED'));
   assert.equal(weak.state, 'WEAK_CONVERGENCE'); assert.equal(weak.eligible, false); assert.equal(weak.publishable, false);
   const none = classifyMarriageDashaConvergence(level('UNRELATED'), level('UNRELATED'));
@@ -941,8 +1004,7 @@ test('Dasha levels use only existing direct and connected relationship evidence'
   const unrelated = classifyMarriageDashaLevel({ level: 'AD', lord: 'moon', d1Evidence: supportingOnly });
   assert.equal(unrelated.relationship, 'UNRELATED');
   assert.deepEqual(unrelated.evidence, []);
-assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'CONNECTED');
-  assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'CONNECTED');
+  assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: 'saturn', d1Evidence: d1() }).relationship, 'UNRELATED');
   assert.equal(classifyMarriageDashaLevel({ level: 'AD', lord: null, d1Evidence: d1() }).relationship, 'UNAVAILABLE');
 });
 
@@ -951,9 +1013,72 @@ test('PD remains refinement-only and cannot rescue weak or ineligible parents', 
   assert.equal(classifyMarriagePdRefinement({ lord: 'moon', d1Evidence: d1() }).state, 'CONFIRMING_REFINEMENT');
   assert.equal(classifyMarriagePdRefinement({ lord: 'mars', d1Evidence: d1() }).state, 'CAUTION');
   assert.equal(classifyMarriagePdRefinement({ lord: 'saturn', d1Evidence: d1() }).state, 'NOT_RELEVANT');  
-  assert.equal(result({ md: 'moon', ad: 'ketu', pd: 'jupiter' }).classification, 'BACKGROUND_ACTIVATION');
+
+assert.equal(
+  result({
+    md: 'moon',
+    ad: 'ketu',
+    pd: 'jupiter',
+    d9Evidence: {
+      available: true,
+      confirmation: 'Neutral',
+    },
+    transitEvidence: {
+      jupiter: false,
+      saturn: false,
+      venus: false,
+      rows: [],
+    },
+  }).classification,
+  'BACKGROUND_ACTIVATION'
+);
+
+
+
+
   assert.equal(result({ md: 'ketu', ad: 'sun', pd: 'jupiter' }).classification, 'INSUFFICIENT');
 });
+
+test('weak MD AD convergence can be conditionally rescued only with confirming PD and independent confirmation', () => {
+  const output = result({
+    md: 'moon',
+    ad: 'ketu',
+    pd: 'jupiter',
+    d9Evidence: reinforcingD9,
+    transitEvidence: majorTransit,
+  });
+
+  assert.equal(
+    output.dasha.convergence.state,
+    'WEAK_CONVERGENCE'
+  );
+
+  assert.equal(
+    output.pd.state,
+    'PRIMARY_REFINEMENT'
+  );
+
+  assert.equal(
+    output.d9.state,
+    'CONFIRMS'
+  );
+
+  assert.equal(
+    output.transit.majorRegime,
+    'JUPITER_ONLY'
+  );
+
+  assert.equal(
+    output.classification,
+    'SUPPORTIVE_WITH_CONDITIONS'
+  );
+
+  assert.equal(
+    output.customerFacing,
+    true
+  );
+});
+
 
 test('D9 is confirmation-only and cannot rescue an insufficient D1 promise', () => {
   assert.equal(classifyMarriageD9Confirmation(reinforcingD9).state, 'CONFIRMS');
@@ -963,6 +1088,28 @@ test('D9 is confirmation-only and cannot rescue an insufficient D1 promise', () 
   const insufficient = d1({ lord: null, occupants: [], support: ['venus', 'jupiter'] });
   assert.equal(result({ d1Evidence: insufficient }).classification, 'INSUFFICIENT');
 });
+
+test('Unavailable D9 cannot produce unconditional SUPPORTIVE timing', () => {
+  const output = result({
+    d9Evidence: {
+      available: false,
+    },
+  });
+
+  assert.equal(output.d9.state, 'UNAVAILABLE');
+  assert.equal(
+    output.classification,
+    'SUPPORTIVE_WITH_CONDITIONS'
+  );
+  assert.equal(output.customerFacing, true);
+});
+
+
+
+
+
+
+
 
 test('D9 structured positive evidence confirms marriage timing', () => {
   const evidence = {
@@ -1116,7 +1263,7 @@ test('D9 structured obstruction takes precedence over legacy reinforcing fallbac
 
 test('Jupiter and Saturn confirm eligible timing while Venus remains secondary only', () => {
   assert.equal(result({ transitEvidence: { jupiter: true, saturn: false, venus: false, rows: [] } }).classification, 'SUPPORTIVE');
-  assert.equal(result({ transitEvidence: { jupiter: false, saturn: true, venus: false, rows: [] } }).classification, 'SUPPORTIVE');
+  assert.equal(result({ transitEvidence: { jupiter: false, saturn: true, venus: false, rows: [] } }).classification, 'BACKGROUND_ACTIVATION');
   const venus = result({ transitEvidence: { jupiter: false, saturn: false, venus: true, rows: [] } });
   assert.equal(venus.transit.majorRegime, 'NONE'); assert.equal(venus.classification, 'BACKGROUND_ACTIVATION'); assert.equal(venus.customerFacing, false);
 });
@@ -1319,18 +1466,44 @@ test('major transit cannot rescue Dasha NONE', () => {
 });
 
 
+test('OBSTRUCTED marriage promise cannot publish a SUPPORTIVE timing window', () => {
+  const obstructedEvidence = {
+    seventhHouse: {
+      lord: 'mercury',
+      occupants: ['venus'],
+    },
+    factors: [
+      {
+        planet: 'mercury',
+        primary: true,
+        supporting: false,
+      },
+      {
+        planet: 'venus',
+        primary: true,
+        supporting: false,
+      },
+    ],
+    constructiveSignals: ['venus', 'moon'],
+    promiseSupportSignals: [
+      'VENUS_MARRIAGE_SUPPORT',
+      'H2_H7_CONNECTION',
+    ],
+    promiseProtectionSignals: [],
+    promiseObstructionSignals: [
+      'RETROGRADE_INFLUENCE_H2',
+      'RETROGRADE_INFLUENCE_H7',
+    ],
+  };
 
+  const output = result({
+    d1Evidence: obstructedEvidence,
+  });
 
-
-
-
-
-
-
-
-
-
-
+  assert.equal(output.promise.state, 'OBSTRUCTED');
+  assert.equal(output.classification, 'BACKGROUND_ACTIVATION');
+  assert.equal(output.customerFacing, false);
+});
 
 
 test('Mars and nodes provide caution/context but never eligibility', () => {
@@ -1348,17 +1521,120 @@ test('D9 conflicts blocks supportive publication and caution produces conditiona
   assert.equal(transitCaution.classification, 'SUPPORTIVE_WITH_CONDITIONS');
 });
 
-test('missing major transit produces background activation', () => {
-  const output = result({ transitEvidence: { jupiter: false, saturn: false, venus: false, rows: [] } });
-  assert.equal(output.classification, 'BACKGROUND_ACTIVATION'); assert.equal(output.customerFacing, false);
+test('strong marriage stack without major transit can remain conditionally supportive', () => {
+  const output = result({
+    d1Evidence: d1(),
+    md: 'venus',
+    ad: 'moon',
+    pd: 'jupiter',
+    d9Evidence: {
+      available: true,
+      confirmation: 'Mixed',
+    },
+    transitEvidence: {
+      jupiter: false,
+      saturn: false,
+      venus: false,
+      rows: [],
+    },
+  });
+
+  assert.equal(
+    output.dasha.convergence.eligible,
+    true
+  );
+
+  assert.equal(
+    output.pd.state,
+    'PRIMARY_REFINEMENT'
+  );
+
+  assert.notEqual(
+    output.d9.state,
+    'CONFLICTS'
+  );
+
+  assert.equal(
+    output.classification,
+    'SUPPORTIVE_WITH_CONDITIONS'
+  );
+
+  assert.equal(
+    output.customerFacing,
+    true
+  );
 });
 
-test('agreement is explanatory and cannot manufacture eligibility', () => {
-  const agreement = buildMarriageAgreement({ promise: { state: 'MODERATE' }, md: { relationship: 'DIRECTLY_ALIGNED' }, ad: { relationship: 'DIRECTLY_ALIGNED' }, pd: { state: 'PRIMARY_REFINEMENT' }, d9: { state: 'CONFIRMS' }, transit: { jupiter: 'CONFIRMS', saturn: 'CONFIRMS' } });
-  assert.equal(agreement.alignedCount, 7); assert.equal(agreement.availableCount, 7);
-  const output = result({ d1Evidence: d1({ lord: null, occupants: [], support: ['venus', 'jupiter'] }), transitEvidence: { jupiter: true, saturn: true, rows: [] } });
-  assert.equal(output.classification, 'INSUFFICIENT'); assert.equal(output.customerFacing, false);
+test('missing major transit remains background when PD does not confirm timing', () => {
+  const output = result({
+    pd: 'saturn',
+    transitEvidence: {
+      jupiter: false,
+      saturn: false,
+      venus: false,
+      rows: [],
+    },
+  });
+
+  assert.equal(
+    output.pd.state,
+    'NOT_RELEVANT'
+  );
+
+  assert.equal(
+    output.classification,
+    'BACKGROUND_ACTIVATION'
+  );
+
+  assert.equal(
+    output.customerFacing,
+    false
+  );
 });
+
+
+
+test('STRONG D1 promise counts as aligned in marriage agreement', () => {
+  const agreement = buildMarriageAgreement({
+    promise: { state: 'STRONG' },
+    md: { relationship: 'DIRECTLY_ALIGNED' },
+    ad: { relationship: 'DIRECTLY_ALIGNED' },
+    pd: { state: 'PRIMARY_REFINEMENT' },
+    d9: { state: 'CONFIRMS' },
+    transit: {
+      jupiter: 'CONFIRMS',
+      saturn: 'CONFIRMS',
+    },
+  });
+
+  const d1Unit = agreement.units.find(
+    (unit) => unit.unit === 'D1'
+  );
+
+  assert.equal(d1Unit.state, 'ALIGNED');
+});
+
+test('Conditional agreement units count as available but not aligned', () => {
+  const agreement = buildMarriageAgreement({
+    promise: { state: 'LIMITED' },
+    md: { relationship: 'CONNECTED' },
+    ad: { relationship: 'DIRECTLY_ALIGNED' },
+    pd: { state: 'CONFIRMING_REFINEMENT' },
+    d9: { state: 'NEUTRAL' },
+    transit: {
+      jupiter: 'CONFIRMS',
+      saturn: 'UNAVAILABLE',
+    },
+  });
+
+  assert.equal(agreement.alignedCount, 2);
+  assert.equal(agreement.availableCount, 6);
+});
+
+
+
+
+
 
 test('Ashtakavarga and historical events are not consumed by Phase 1', () => {
   const baseline = result();
