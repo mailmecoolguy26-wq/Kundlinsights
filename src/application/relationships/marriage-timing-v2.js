@@ -373,18 +373,6 @@ if (classified.relationship === UNRELATED && d9Reasons.length) {
 
 
 
-if (classified.relationship === UNRELATED && ['saturn', 'rahu'].includes(planet)) {
-  return freeze({
-    level,
-    lord: planet,
-    relationship: CONNECTED,
-    evidence: freeze([
-      planet === 'saturn'
-        ? 'SATURN_MARRIAGE_ACTIVATOR'
-        : 'RAHU_MARRIAGE_ACTIVATOR'
-    ])
-  });
-}
   return freeze({ level, lord: planetId(lord) || null, relationship: classified.relationship, evidence: classified.evidence });
 }
 
@@ -394,8 +382,15 @@ function classifyMarriageDashaConvergence(md, ad) {
   let state;
   if (left === UNAVAILABLE || right === UNAVAILABLE) state = 'UNAVAILABLE';
   else if ((left === DIRECT && [DIRECT, CONNECTED].includes(right)) || (right === DIRECT && left === CONNECTED)) state = 'STRONG_CONVERGENCE';
-  else if ((left === CONNECTED && right === CONNECTED) || (left === DIRECT && right === UNRELATED) || (left === UNRELATED && right === DIRECT)) state = 'PARTIAL_CONVERGENCE';
-  else if ((left === CONNECTED && right === UNRELATED) || (left === UNRELATED && right === CONNECTED)) state = 'WEAK_CONVERGENCE';
+  else if (left === CONNECTED && right === CONNECTED) state = 'PARTIAL_CONVERGENCE';
+else if (
+  (left === CONNECTED && right === UNRELATED) ||
+  (left === UNRELATED && right === CONNECTED) ||
+  (left === DIRECT && right === UNRELATED) ||
+  (left === UNRELATED && right === DIRECT)
+) state = 'WEAK_CONVERGENCE';
+
+
   else state = 'NONE';
   const eligible = ['STRONG_CONVERGENCE', 'PARTIAL_CONVERGENCE'].includes(state);
   return freeze({ state, eligible, publishable: eligible });
@@ -666,15 +661,6 @@ function classifyMarriageTransitConfirmation(transitEvidence) {
 }
 
 
-
-
-
-
-
-
-
-
-
 function agreementState(value, aligned, conditional = []) {
   if (value == null || value === UNAVAILABLE || value === 'UNAVAILABLE') return 'UNAVAILABLE';
   if (aligned.includes(value)) return 'ALIGNED';
@@ -684,7 +670,7 @@ function agreementState(value, aligned, conditional = []) {
 
 function buildMarriageAgreement({ promise, md, ad, pd, d9, transit } = {}) {
   const units = freeze([
-    freeze({ unit: 'D1', state: agreementState(promise && promise.state, ['MODERATE'], ['LIMITED']) }),
+    freeze({ unit: 'D1', state: agreementState(promise && promise.state, ['STRONG', 'MODERATE'], ['LIMITED']) }),
     freeze({ unit: 'MD', state: agreementState(md && md.relationship, [DIRECT], [CONNECTED]) }),
     freeze({ unit: 'AD', state: agreementState(ad && ad.relationship, [DIRECT], [CONNECTED]) }),
     freeze({ unit: 'PD', state: agreementState(pd && pd.state, ['PRIMARY_REFINEMENT'], ['CONFIRMING_REFINEMENT', 'CAUTION']) }),
@@ -748,8 +734,42 @@ function buildMarriageTimingV2({
   const major = [
     'DUAL_MAJOR',
     'JUPITER_ONLY',
-    'SATURN_ONLY',
   ].includes(transit.majorRegime);
+
+const pdConfirms = [
+  'PRIMARY_REFINEMENT',
+  'CONFIRMING_REFINEMENT',
+].includes(pdResult.state);
+
+const noMajorConditional =
+  transit.majorRegime === 'NONE' &&
+  transit.venus !== 'SUPPORT' &&
+  ['STRONG', 'MODERATE'].includes(
+    promise.state
+  ) &&
+  convergence.eligible === true &&
+  pdConfirms &&
+  d9.state !== 'CONFLICTS';
+
+const weakConvergenceRescue =
+  convergence.state === 'WEAK_CONVERGENCE' &&
+  ['STRONG', 'MODERATE'].includes(
+    promise.state
+  ) &&
+  pdConfirms &&
+  d9.state !== 'CONFLICTS' &&
+  (
+    ['DUAL_MAJOR', 'JUPITER_ONLY'].includes(
+      transit.majorRegime
+    ) ||
+    d9.state === 'CONFIRMS'
+  );
+
+
+
+
+
+
 
   const caution =
     pdResult.state === 'CAUTION' ||
@@ -765,19 +785,27 @@ if (
   )
 ) {
   classification = 'INSUFFICIENT';
+} else if (
+  ['LIMITED', 'OBSTRUCTED'].includes(promise.state) ||
+  (
+    convergence.state === 'WEAK_CONVERGENCE' &&
+    !weakConvergenceRescue
+  ) ||
+  (!major && !noMajorConditional && !weakConvergenceRescue) ||
+  d9.state === 'CONFLICTS'
+) {
 
-  } else if (
-    promise.state === 'LIMITED' ||
-    convergence.state ===
-      'WEAK_CONVERGENCE' ||
-    !major ||
-    d9.state === 'CONFLICTS'
-  ) {
+
+
+
+
     classification =
       'BACKGROUND_ACTIVATION';
   } else if (
     caution ||
-    ['MIXED', 'NEUTRAL'].includes(d9.state)
+ noMajorConditional ||
+weakConvergenceRescue ||
+['MIXED', 'NEUTRAL', 'UNAVAILABLE'].includes(d9.state)
   ) {
     classification =
       'SUPPORTIVE_WITH_CONDITIONS';
