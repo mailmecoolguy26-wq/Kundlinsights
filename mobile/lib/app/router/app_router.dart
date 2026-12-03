@@ -503,6 +503,9 @@ GoRouter createAppRouter(
         final returnQuestion = CareerQuestionType.fromWire(
           state.uri.queryParameters['returnQuestion'],
         );
+        final returnTo = validatedPremiumReturnDestination(
+          state.uri.queryParameters['returnTo'],
+        );
         void returnToRequestedCareerAnswer() {
           if (context.canPop()) {
             // The paywall is pushed from the Career answer. Preserve that
@@ -555,6 +558,12 @@ GoRouter createAppRouter(
                 if (!context.mounted) return;
                 if (returnQuestion != null) {
                   returnToRequestedCareerAnswer();
+                } else if (returnTo != null) {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(returnTo);
+                  }
                 } else {
                   context.go('/career');
                 }
@@ -1037,4 +1046,27 @@ abstract final class _ShellNavigationColors {
   static const selected = Color(0xFF35B9AC);
   static const border = Color(0x33255C57);
   static const selectedSurface = Color(0x1F35B9AC);
+}
+
+const _premiumReturnDestinations = {
+  '/home',
+  '/career',
+  '/vehicle',
+  '/property',
+  '/wealth',
+  '/relationships',
+  '/tarot',
+};
+
+String? validatedPremiumReturnDestination(String? value) =>
+    _premiumReturnDestinations.contains(value) ? value : null;
+
+String premiumSuccessFallbackDestination({
+  CareerQuestionType? returnQuestion,
+  String? returnTo,
+}) {
+  if (returnQuestion != null) {
+    return '/career/answer/${returnQuestion.wireName}';
+  }
+  return validatedPremiumReturnDestination(returnTo) ?? '/career';
 }

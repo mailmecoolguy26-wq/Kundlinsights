@@ -48,4 +48,59 @@ void main() {
       DateTime.parse('2026-10-01T00:00:00.000Z'),
     );
   });
+
+  for (final classification in const [
+    'SUPPORTIVE',
+    'SUPPORTIVE_WITH_CONDITIONS',
+    'BACKGROUND_ACTIVATION',
+    'INSUFFICIENT',
+  ]) {
+    test('parses Marriage V2 $classification additively', () {
+      final answer = RelationshipAnswer.fromJson({
+        'intent': 'RELATIONSHIP_OUTLOOK',
+        'strongerWindow': {
+          'start': '2026-10-01T00:00:00.000Z',
+          'end': '2026-11-20T00:00:00.000Z',
+          'marriageV2Classification': classification,
+        },
+        'marriageOutlook': {
+          'state': 'COMMITMENT_SUPPORTIVE',
+          'message': 'Server-owned message.',
+          'marriageV2Classification': classification,
+        },
+      });
+
+      expect(answer.strongerWindow?.marriageV2Classification, classification);
+      expect(answer.marriageOutlook?.marriageV2Classification, classification);
+    });
+  }
+
+  test(
+    'preserves absent legacy classification and fails unknown values closed',
+    () {
+      final legacy = RelationshipAnswer.fromJson({
+        'intent': 'RELATIONSHIP_OUTLOOK',
+        'strongerWindow': {
+          'start': '2026-10-01T00:00:00.000Z',
+          'end': '2026-11-20T00:00:00.000Z',
+        },
+      });
+      final unknown = RelationshipAnswer.fromJson({
+        'intent': 'RELATIONSHIP_OUTLOOK',
+        'strongerWindow': {
+          'start': '2026-10-01T00:00:00.000Z',
+          'end': '2026-11-20T00:00:00.000Z',
+          'marriageV2Classification': 'FUTURE_UNKNOWN_STATE',
+        },
+        'marriageOutlook': {
+          'message': 'Must not be treated as supportive.',
+          'marriageV2Classification': 42,
+        },
+      });
+
+      expect(legacy.strongerWindow?.marriageV2Classification, isNull);
+      expect(unknown.strongerWindow?.marriageV2Classification, 'INSUFFICIENT');
+      expect(unknown.marriageOutlook?.marriageV2Classification, 'INSUFFICIENT');
+    },
+  );
 }

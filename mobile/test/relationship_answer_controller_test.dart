@@ -38,6 +38,22 @@ void main() {
     },
   );
 
+  test('no active profile produces an explicit no-profile state', () async {
+    final auth = AuthController(_Auth());
+    await auth.restore();
+    final profiles = ProfileController(_EmptyProfiles(), auth);
+    await Future<void>.delayed(Duration.zero);
+    final controller = RelationshipAnswerController(_Answers(), profiles);
+
+    await controller.load();
+
+    expect(controller.state, RelationshipAnswerLoadState.noProfile);
+    expect(controller.answer, isNull);
+    controller.dispose();
+    profiles.dispose();
+    auth.dispose();
+  });
+
   test(
     'a failed refresh retains a cached relationship result and permits retry',
     () async {
@@ -152,6 +168,26 @@ class _Profiles implements BirthProfileRepository {
     _profile('profile-a'),
     _profile('profile-b'),
   ];
+  @override
+  Future<BirthProfile> create({
+    required String? displayLabel,
+    required ResolvedBirthData birthData,
+  }) => throw UnimplementedError();
+  @override
+  Future<BirthProfile> get(String id) => throw UnimplementedError();
+  @override
+  Future<ResolvedBirthData> resolveBirthTime({
+    required String placeId,
+    required String localDate,
+    required String localTime,
+  }) => throw UnimplementedError();
+  @override
+  Future<List<PlaceCandidate>> searchPlaces(String query) async => const [];
+}
+
+class _EmptyProfiles implements BirthProfileRepository {
+  @override
+  Future<List<BirthProfile>> list() async => const [];
   @override
   Future<BirthProfile> create({
     required String? displayLabel,

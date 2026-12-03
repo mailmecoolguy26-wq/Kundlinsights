@@ -7,7 +7,7 @@ import '../profiles/profile_controller.dart';
 import 'domain/relationship_answer.dart';
 import 'domain/relationship_answer_repository.dart';
 
-enum RelationshipAnswerLoadState { initial, loading, loaded, error }
+enum RelationshipAnswerLoadState { initial, loading, loaded, error, noProfile }
 
 final relationshipAnswerRepositoryProvider =
     Provider<RelationshipAnswerRepository>(
@@ -51,7 +51,13 @@ class RelationshipAnswerController extends ChangeNotifier {
   Future<void> load({bool force = false}) {
     _syncSubject();
     final profileId = _profiles.activeProfile?.id;
-    if (profileId == null || profileId.isEmpty) return Future.value();
+    if (profileId == null || profileId.isEmpty) {
+      _answer = null;
+      _error = null;
+      _state = RelationshipAnswerLoadState.noProfile;
+      notifyListeners();
+      return Future.value();
+    }
     final cached = _cache[profileId];
     if (!force && cached != null && !cached.premiumRequired) {
       _profileId = profileId;

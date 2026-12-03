@@ -15,12 +15,14 @@ class RelationshipSupportWindow {
     required this.end,
     required this.state,
     required this.temporalStatus,
+    this.marriageV2Classification,
   });
 
   final DateTime start;
   final DateTime end;
   final String state;
   final String temporalStatus;
+  final String? marriageV2Classification;
 
   static RelationshipSupportWindow? tryFromJson(Object? value) {
     if (value is! Map) return null;
@@ -32,6 +34,9 @@ class RelationshipSupportWindow {
       end: end.toUtc(),
       state: value['state'] as String? ?? 'Insufficient Evidence',
       temporalStatus: value['temporalStatus'] as String? ?? 'UPCOMING',
+      marriageV2Classification: _marriageV2Classification(
+        value['marriageV2Classification'],
+      ),
     );
   }
 }
@@ -42,12 +47,14 @@ class MarriageOutlook {
     required this.message,
     required this.window,
     required this.limitations,
+    this.marriageV2Classification,
   });
 
   final String state;
   final String message;
   final RelationshipSupportWindow? window;
   final List<String> limitations;
+  final String? marriageV2Classification;
 
   static MarriageOutlook? tryFromJson(Object? value) {
     if (value is! Map) return null;
@@ -60,8 +67,26 @@ class MarriageOutlook {
       limitations: List<String>.unmodifiable(
         (value['limitations'] as List? ?? const []).whereType<String>(),
       ),
+      marriageV2Classification: _marriageV2Classification(
+        value['marriageV2Classification'],
+      ),
     );
   }
+}
+
+const _knownMarriageV2Classifications = {
+  'SUPPORTIVE',
+  'SUPPORTIVE_WITH_CONDITIONS',
+  'BACKGROUND_ACTIVATION',
+  'INSUFFICIENT',
+};
+
+String? _marriageV2Classification(Object? value) {
+  if (value == null) return null;
+  if (value is String && _knownMarriageV2Classifications.contains(value)) {
+    return value;
+  }
+  return 'INSUFFICIENT';
 }
 
 class RelationshipAnswer {
