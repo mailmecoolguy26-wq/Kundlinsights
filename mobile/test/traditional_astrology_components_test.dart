@@ -43,6 +43,20 @@ void main() {
                 AshtakavargaValuesPanel(
                   values: const [AshtakavargaValue(label: 'SAV', value: 337)],
                 ),
+                const NakshatrafalPanel(
+                  view: NakshatrafalView(
+                    available: false,
+                    reason: 'Canonical Moon placement is unavailable.',
+                  ),
+                ),
+                const VargFaladeshPanel(
+                  view: VargFaladeshView(
+                    chartId: 'D4',
+                    scope: 'Property',
+                    available: false,
+                    reason: 'Methodology approval required.',
+                  ),
+                ),
               ],
             ),
           ),
@@ -53,5 +67,7 @@ void main() {
     expect(find.textContaining('not Shadbala'), findsOneWidget);
     expect(find.textContaining('not a guarantee'), findsOneWidget);
     expect(find.text('337 marks'), findsOneWidget);
+    expect(find.text('Birth Nakshatra reflection unavailable'), findsOneWidget);
+    expect(find.text('D4 · Property'), findsOneWidget);
   });
 }

@@ -46,3 +46,33 @@ class AshtakavargaValue {
   final num value;
   final String unit;
 }
+
+class NakshatrafalView {
+  const NakshatrafalView({
+    required this.available,
+    this.nakshatra,
+    this.pada,
+    this.temperament,
+    this.guidance,
+    this.reason,
+  });
+  final bool available;
+  final String? nakshatra;
+  final int? pada;
+  final String? temperament;
+  final String? guidance;
+  final String? reason;
+}
+
+class VargFaladeshView {
+  const VargFaladeshView({
+    required this.chartId,
+    required this.scope,
+    required this.available,
+    this.reason,
+  });
+  final String chartId;
+  final String scope;
+  final bool available;
+  final String? reason;
+}
