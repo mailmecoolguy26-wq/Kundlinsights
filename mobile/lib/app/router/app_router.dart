@@ -8,6 +8,7 @@ import '../../features/account/profile_screen.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/presentation/auth_screens.dart';
+import '../../features/account/account_deletion_controller.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/insights/insights_screen.dart';
 import '../../features/kundli/kundli_screen.dart';
@@ -111,6 +112,10 @@ GoRouter createAppRouter(
   required SplashLaunchGate splashLaunchGate,
   PushRuntime? pushNotifications,
   PushPermissionPrompt? pushPermissionPrompt,
+  AccountDeletionController? accountDeletion,
+  Uri? privacyPolicyUrl,
+  Uri? termsOfServiceUrl,
+  Uri? accountDeletionUrl,
 }) => GoRouter(
   initialLocation: '/splash',
   refreshListenable: Listenable.merge([
@@ -445,7 +450,11 @@ GoRouter createAppRouter(
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => LoginScreen(controller: authController),
+      builder: (context, state) => LoginScreen(
+        controller: authController,
+        privacyPolicyUrl: privacyPolicyUrl,
+        termsOfServiceUrl: termsOfServiceUrl,
+      ),
     ),
     GoRoute(
       path: '/verify-otp',
@@ -786,6 +795,10 @@ GoRouter createAppRouter(
                 profileController: profiles,
                 careerExplanationLanguage: careerExplanationLanguage,
                 pushNotifications: pushNotifications,
+                accountDeletion: accountDeletion,
+                privacyPolicyUrl: privacyPolicyUrl,
+                termsOfServiceUrl: termsOfServiceUrl,
+                accountDeletionUrl: accountDeletionUrl,
               ),
             ),
           ],

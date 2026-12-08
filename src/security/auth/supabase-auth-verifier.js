@@ -43,7 +43,7 @@ function createSupabaseAuthVerifier({ issuer, jwksUri, audience: configuredAudie
         const token = bearerToken(request && request.headers && request.headers.authorization);
         const { payload } = await jwtVerify(token, keyResolver, verification);
         if (!text(payload.sub) || payload.role === 'service_role' || payload.token_type === 'refresh_token' || (payload.is_anonymous !== undefined && typeof payload.is_anonymous !== 'boolean')) throw authError();
-        return verifiedPrincipal({ provider: 'supabase', subject: payload.sub, isAnonymous: payload.is_anonymous === true });
+        return verifiedPrincipal({ provider: 'supabase', subject: payload.sub, isAnonymous: payload.is_anonymous === true, ...(Number.isSafeInteger(payload.iat) ? { claims: { issuedAt: payload.iat } } : {}) });
       } catch (error) {
         if (error && error.code === 'INVALID_AUTH_PRINCIPAL') throw error;
         throw authError();

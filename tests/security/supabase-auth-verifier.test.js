@@ -28,7 +28,7 @@ function rejects(promise) { return assert.rejects(promise, (error) => error && e
 
 test('Supabase verifier cryptographically verifies minimal verified principals and anonymous mapping', async () => {
   const f = await fixture(); const value = await f.verifier().verifyRequest(request(await f.token({ claims: { is_anonymous: true, role: 'authenticated', email: 'ignored@example.test' } })));
-  assert.deepEqual(value, { provider: 'supabase', subject: 'user-a', isAnonymous: true }); assert.equal(JSON.stringify(value).includes('ignored@example.test'), false); assert.equal(JSON.stringify(value).includes('Bearer'), false); assert.equal(Object.isFrozen(value), true);
+  assert.deepEqual(value, { provider: 'supabase', subject: 'user-a', isAnonymous: true, claims: { issuedAt: now } }); assert.equal(JSON.stringify(value).includes('ignored@example.test'), false); assert.equal(JSON.stringify(value).includes('Bearer'), false); assert.equal(Object.isFrozen(value), true);
 });
 test('Supabase verifier rejects malformed bearer data, invalid signatures, issuer/audience/time/subject failures, and service roles', async () => {
   const f = await fixture(); const verifier = f.verifier();
@@ -57,7 +57,7 @@ test('Fastify reaches application services only with a verified minimal Supabase
     birthProfileService: {}, secureReadingService: {},
   });
   try {
-    const valid = await app.inject({ url: '/v1/me', headers: { authorization: `Bearer ${await f.token()}` } }); assert.equal(valid.statusCode, 200); assert.deepEqual(received, [{ provider: 'supabase', subject: 'user-a', isAnonymous: false }]);
+    const valid = await app.inject({ url: '/v1/me', headers: { authorization: `Bearer ${await f.token()}` } }); assert.equal(valid.statusCode, 200); assert.deepEqual(received, [{ provider: 'supabase', subject: 'user-a', isAnonymous: false, claims: { issuedAt: now } }]);
     const invalid = await app.inject({ url: '/v1/me', headers: { authorization: 'Bearer invalid' } }); assert.equal(invalid.statusCode, 401); assert.equal(invalid.json().requestId, 'request-1');
   } finally { await app.close(); }
 });

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -12,9 +13,16 @@ import '../auth_controller.dart';
 import '../domain/auth_repository.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.controller});
+  const LoginScreen({
+    super.key,
+    required this.controller,
+    this.privacyPolicyUrl,
+    this.termsOfServiceUrl,
+  });
 
   final AuthController controller;
+  final Uri? privacyPolicyUrl;
+  final Uri? termsOfServiceUrl;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -108,7 +116,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _continue,
               ),
               const SizedBox(height: 28),
-              const _AuthLegalFooter(),
+              _AuthLegalFooter(
+                privacyPolicyUrl: widget.privacyPolicyUrl,
+                termsOfServiceUrl: widget.termsOfServiceUrl,
+              ),
             ],
           ),
         );
@@ -914,7 +925,9 @@ class _PrimaryActionButton extends StatelessWidget {
 }
 
 class _AuthLegalFooter extends StatelessWidget {
-  const _AuthLegalFooter();
+  const _AuthLegalFooter({this.privacyPolicyUrl, this.termsOfServiceUrl});
+  final Uri? privacyPolicyUrl;
+  final Uri? termsOfServiceUrl;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -942,27 +955,28 @@ class _AuthLegalFooter extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 16),
-      Text.rich(
-        TextSpan(
-          text: 'By continuing, you agree to our ',
-          children: const [
-            TextSpan(
-              text: 'Terms of Service',
-              style: TextStyle(decoration: TextDecoration.underline),
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          Text(
+            'By continuing, you agree to our ',
+            style: GoogleFonts.inter(
+              color: const Color(0xFFD6B15A),
+              fontSize: 10.5,
+              height: 1.5,
             ),
-            TextSpan(text: ' and '),
-            TextSpan(
-              text: 'Privacy Policy.',
-              style: TextStyle(decoration: TextDecoration.underline),
+          ),
+          _LegalLink(label: 'Terms of Service', uri: termsOfServiceUrl),
+          Text(
+            ' and ',
+            style: GoogleFonts.inter(
+              color: const Color(0xFFD6B15A),
+              fontSize: 10.5,
+              height: 1.5,
             ),
-          ],
-        ),
-        textAlign: TextAlign.center,
-        style: GoogleFonts.inter(
-          color: const Color(0xFFD6B15A),
-          fontSize: 10.5,
-          height: 1.5,
-        ),
+          ),
+          _LegalLink(label: 'Privacy Policy.', uri: privacyPolicyUrl),
+        ],
       ),
       const SizedBox(height: 19),
       Row(
@@ -984,6 +998,27 @@ class _AuthLegalFooter extends StatelessWidget {
         ],
       ),
     ],
+  );
+}
+
+class _LegalLink extends StatelessWidget {
+  const _LegalLink({required this.label, required this.uri});
+  final String label;
+  final Uri? uri;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: uri == null
+        ? null
+        : () => launchUrl(uri!, mode: LaunchMode.externalApplication),
+    child: Text(
+      label,
+      style: GoogleFonts.inter(
+        color: const Color(0xFFD6B15A),
+        fontSize: 10.5,
+        height: 1.5,
+        decoration: uri == null ? null : TextDecoration.underline,
+      ),
+    ),
   );
 }
 
