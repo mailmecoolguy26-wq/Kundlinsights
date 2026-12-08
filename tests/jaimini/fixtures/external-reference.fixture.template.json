@@ -1,0 +1,45 @@
+{
+  "fixtureId": "owner-supplied-reference-id",
+  "validationStatus": "pending-owner-external-output",
+  "birthInput": {
+    "localDateTime": "YYYY-MM-DDTHH:mm:ss",
+    "ianaTimezone": "Area/City",
+    "latitude": null,
+    "longitude": null,
+    "placeLabel": null,
+    "utcInstant": "YYYY-MM-DDTHH:mm:ss.SSSZ"
+  },
+  "referenceCalculator": {
+    "software": null,
+    "version": null,
+    "ephemerisVersion": null,
+    "zodiac": "sidereal",
+    "ayanamsha": "Lahiri / Chitrapaksha",
+    "nodeModel": "mean-or-true-required",
+    "geocentricOrTopocentric": "geocentric"
+  },
+  "canonicalSiderealLongitudesDegrees": {
+    "Ascendant": null,
+    "Sun": null,
+    "Moon": null,
+    "Mars": null,
+    "Mercury": null,
+    "Jupiter": null,
+    "Venus": null,
+    "Saturn": null,
+    "Rahu": null,
+    "Ketu": null
+  },
+  "expected": {
+    "charaKarakaRulesetId": null,
+    "karakaRanking": [],
+    "charaKarakas": {},
+    "karakamshaRashiIndex": null,
+    "rashiDrishti": [],
+    "charaDasha": null
+  },
+  "comparisonTolerance": {
+    "longitudeArcseconds": 0.01,
+    "periodBoundarySeconds": 1
+  }
+}
