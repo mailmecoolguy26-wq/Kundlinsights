@@ -59,4 +59,6 @@ test('fixture schema accepts only declared owner-supplied independent references
   assert.equal(fixture.schemaVersion, 'shadbala-independent-reference-fixture-v1');
   assert.throws(() => shadbala.validateIndependentReferenceFixture({}), /fixtureId/);
   assert.throws(() => shadbala.validateIndependentReferenceFixture({ fixtureId: 'x', authority: 'internal', reference: {}, input: {}, conventions: {}, expected: {}, toleranceVirupas: 0 }), /owner-supplied/);
+  assert.deepEqual(shadbala.EXPECTED_STHANA_SUBCOMPONENTS, ['uccha', 'saptavargaja', 'ojayugma', 'kendradi', 'drekkana']);
+  assert.deepEqual(shadbala.EXPECTED_DIG_INPUTS, ['ascendantDegrees', 'descendantDegrees', 'midheavenDegrees', 'imumCoeliDegrees', 'weakPointDegrees', 'angularDistanceDegrees']);
 });
