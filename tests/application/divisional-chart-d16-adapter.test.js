@@ -32,7 +32,15 @@ test('D7 is available only as the validated Saptamsha application adapter', () =
   assert.ok(chart.houses.planetaryAssignments.length > 0);
 });
 
-test('D16 is accepted internally while unsupported Varga identifiers still fail safely', () => {
+test('D2 delegates through the existing validated Hora projection', () => {
+  const chart = calculateChartCoordinates(goldenLayer1(), 'd2');
+  assert.equal(chart.vargaId, 'D2');
+  assert.equal(chart.coordinates.Ascendant.varga.varga.rulesetVersion, 'parashari-hora-v1');
+  assert.ok(chart.houses.planetaryAssignments.length > 0);
+});
+
+test('approved internal Vargas remain accepted while unsupported identifiers fail safely', () => {
+  assert.equal(calculateChartCoordinates(goldenLayer1(), 'd2').vargaId, 'D2');
   assert.equal(calculateChartCoordinates(goldenLayer1(), 'd16').vargaId, 'D16');
   assert.throws(() => calculateChartCoordinates(goldenLayer1(), 'd12'), /Unsupported divisional chart: d12/);
 });
