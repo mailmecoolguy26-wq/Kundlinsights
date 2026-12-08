@@ -11,6 +11,10 @@ Every listed engine test verifies derived placements for Ascendant and all suppo
 
 Required product-owner evidence before promotion: two independent, settings-declared (sidereal/Lahiri, node convention, birth time/place) exports per D2 and D7; degree and sign exports for D4/D16; and agreement policy for discrepancies. The remaining Vargas retain Sprint 1 `notPublic` eligibility pending the same evidence.
 
+## D4 and D16 public exposure assessment
+
+D4 and D16 use consistent declared engine rulesets, half-open boundary tests, and current-fixture Ascendant/all-planet sign comparisons. Their fixture sources agree at sign level, but they represent one underlying birth context, do not include degree-level Varga outputs, and do not prove boundary behavior in independent software. Node-setting ambiguity is also recorded in the fixture provenance. That is insufficient for public promotion. Required additional fixtures are listed in the December integration package.
+
 ## Nakshatrafal methodology
 
 `taraverse-birth-nakshatrafal-v1` uses only the existing canonical sidereal Moon Nakshatra/Pada classifier. It follows the traditional Nakshatra framework named in *Brihat Parashara Hora Shastra* and *Phaladeepika*; the concise English reflection prompts are original TaraVerse editorial wording, not translations or copied competitor content. Planet-specific interpretation is intentionally not implemented pending approved source-to-rule mappings.

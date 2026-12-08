@@ -106,13 +106,14 @@ class NakshatrafalPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!view.available)
+    if (!view.available) {
       return ListTile(
         title: const Text('Birth Nakshatra reflection unavailable'),
         subtitle: Text(
           view.reason ?? 'Canonical Moon placement is unavailable.',
         ),
       );
+    }
     return ExpansionTile(
       title: Text('${view.nakshatra} · Pada ${view.pada}'),
       children: [
