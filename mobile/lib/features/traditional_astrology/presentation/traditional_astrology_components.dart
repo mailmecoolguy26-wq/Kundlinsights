@@ -99,3 +99,58 @@ class AshtakavargaValuesPanel extends StatelessWidget {
     ],
   );
 }
+
+class NakshatrafalPanel extends StatelessWidget {
+  const NakshatrafalPanel({super.key, required this.view});
+  final NakshatrafalView view;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!view.available)
+      return ListTile(
+        title: const Text('Birth Nakshatra reflection unavailable'),
+        subtitle: Text(
+          view.reason ?? 'Canonical Moon placement is unavailable.',
+        ),
+      );
+    return ExpansionTile(
+      title: Text('${view.nakshatra} · Pada ${view.pada}'),
+      children: [
+        ListTile(
+          title: const Text('Traditional reflection'),
+          subtitle: Text(view.temperament ?? 'Unavailable'),
+        ),
+        ListTile(
+          title: const Text('Constructive guidance'),
+          subtitle: Text(view.guidance ?? 'Unavailable'),
+        ),
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'This is a traditional reflection prompt, not a medical claim or guaranteed outcome.',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class VargFaladeshPanel extends StatelessWidget {
+  const VargFaladeshPanel({super.key, required this.view});
+  final VargFaladeshView view;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: Text('${view.chartId} · ${view.scope}'),
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          view.available
+              ? 'Traditional interpretation available.'
+              : view.reason ?? 'Traditional interpretation is unavailable pending methodology approval.',
+        ),
+      ),
+    ],
+  );
+}
