@@ -1,0 +1,9 @@
+{
+  "fixtureId": "owner-reference-001",
+  "referenceCalculator": { "software": "REQUIRED", "version": "REQUIRED", "sourceLineage": "REQUIRED", "ephemerisVersion": "OPTIONAL", "zodiac": "sidereal", "ayanamsha": "Lahiri / Chitrapaksha", "nodeModel": "mean", "geocentricOrTopocentric": "geocentric" },
+  "birthInput": { "localDateTime": "YYYY-MM-DDTHH:mm:ss", "ianaTimezone": "Area/City", "latitude": null, "longitude": null, "placeLabel": "OPTIONAL", "utcInstant": "YYYY-MM-DDTHH:mm:ss.SSSZ" },
+  "calculationConventions": { "charaDashaProfileId": "jaimini-chara-dasha-lagna-ninth-savya-v1" },
+  "canonicalSiderealLongitudesDegrees": { "Ascendant": null, "Sun": null, "Moon": null, "Mars": null, "Mercury": null, "Jupiter": null, "Venus": null, "Saturn": null, "Rahu": null, "Ketu": null },
+  "expected": { "karakas": { "seven": { "rulesetId": "jaimini-chara-karaka-7-v1", "ranking": [], "assignments": {}, "tieGroups": [] }, "eight": { "rulesetId": "jaimini-chara-karaka-8-rahu-reversed-v1", "ranking": [], "assignments": {}, "rahu": { "rawDegreesWithinRashi": null, "effectiveDegreesWithinRashi": null }, "tieGroups": [] } }, "d9Placements": { "Sun": null, "Moon": null, "Mars": null, "Mercury": null, "Jupiter": null, "Venus": null, "Saturn": null, "Rahu": null, "Ketu": null }, "karakamshaRashiIndex": null, "rashiDrishti": [], "charaDasha": { "profileId": "jaimini-chara-dasha-lagna-ninth-savya-v1", "startSignRashiIndex": null, "sequenceDirection": null, "periods": [] } },
+  "comparisonTolerance": { "longitudeArcseconds": 0.01, "periodBoundarySeconds": 1 }
+}
