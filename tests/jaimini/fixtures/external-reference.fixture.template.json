@@ -36,7 +36,21 @@
     "charaKarakas": {},
     "karakamshaRashiIndex": null,
     "rashiDrishti": [],
-    "charaDasha": null
+    "charaDasha": {
+      "profileId": null,
+      "startSignRashiIndex": null,
+      "sequenceDirection": null,
+      "periods": [
+        {
+          "signRashiIndex": null,
+          "selectedLord": null,
+          "durationYears": null,
+          "startInstant": null,
+          "endInstant": null,
+          "antardashas": []
+        }
+      ]
+    }
   },
   "comparisonTolerance": {
     "longitudeArcseconds": 0.01,

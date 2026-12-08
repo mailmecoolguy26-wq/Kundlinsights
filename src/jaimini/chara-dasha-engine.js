@@ -1,0 +1,33 @@
+'use strict';
+const { classifySiderealLongitude } = require('../jyotish/classify-sidereal-longitude');
+const { RASHI_DEFINITIONS } = require('../jyotish/reference-data');
+const { ENGINE_ID, ENGINE_VERSION } = require('./reference-data');
+const { STANDARD_LORDS, resolveCharaDashaProfile, isSavya, modality } = require('./chara-dasha-profile');
+const rank = Object.freeze({ movable: 1, fixed: 2, dual: 3 });
+function freeze(x) { return Object.freeze(x); }
+function epoch(instant, label) { const value = Date.parse(instant); if (!Number.isFinite(value)) throw new TypeError(`${label} must be an ISO-8601 instant.`); return BigInt(value); }
+function longitude(body, input) { const value = input && (input.canonicalSiderealLongitudeDegrees === undefined ? input.siderealLongitudeDegrees : input.canonicalSiderealLongitudeDegrees); if (typeof value !== 'number' || !Number.isFinite(value)) throw new RangeError(`Missing finite canonical sidereal longitude for ${body}.`); return value; }
+function rashiFor(body, input) { const source = input && input[body] !== undefined ? input[body] : input; return classifySiderealLongitude(longitude(body, source)).rashi.rashiIndex; }
+function step(from, to, forward) { return forward ? (to - from + 12) % 12 : (from - to + 12) % 12; }
+function signAt(index) { return freeze({ ...RASHI_DEFINITIONS[index - 1] }); }
+function selection(sign, bodies, forward) {
+  const lords = STANDARD_LORDS[sign]; const placements = lords.map((body) => ({ body, rashiIndex: rashiFor(body, bodies) }));
+  if (lords.length === 1) return freeze({ body: lords[0], rashiIndex: placements[0].rashiIndex, decision: 'sole-classical-lord' });
+  const home = placements.filter((entry) => entry.rashiIndex === sign);
+  if (home.length === 2) return freeze({ body: null, rashiIndex: sign, decision: 'both-co-lords-home' });
+  if (home.length === 1) { const chosen = placements.find((entry) => entry.rashiIndex !== sign); return freeze({ ...chosen, decision: 'one-co-lord-home-use-other' }); }
+  const populated = placements.map((entry) => ({ ...entry, occupants: Object.values(bodies).filter((candidate) => rashiFor('occupant', candidate) === entry.rashiIndex).length - 1, modality: modality(entry.rashiIndex), duration: step(sign, entry.rashiIndex, forward) }));
+  populated.sort((a, b) => b.occupants - a.occupants || rank[b.modality] - rank[a.modality] || b.duration - a.duration || a.body.localeCompare(b.body));
+  return freeze({ ...populated[0], decision: 'co-lord-occupancy-modality-duration' });
+}
+function duration(sign, bodies, profile) { const forward = isSavya(sign); const lord = selection(sign, bodies, forward); const years = lord.rashiIndex === sign ? profile.sameSignYears : step(sign, lord.rashiIndex, forward); return freeze({ signRashiIndex: sign, durationDirection: forward ? 'forward' : 'reverse', selectedLord: lord, inclusiveSignCount: years === profile.sameSignYears ? 1 : years + 1, years, adjustment: 'none' }); }
+function sequence(start, forward) { return freeze(Array.from({ length: 12 }, (_, offset) => ((start - 1 + (forward ? offset : -offset) + 120) % 12) + 1)); }
+function subperiods(parent, profile) { const parentMilliseconds = BigInt(parent.durationMilliseconds); const unit = parentMilliseconds / 12n; let cursor = BigInt(parent.startInstant.epochMilliseconds); return freeze(sequence(parent.sign.rashiIndex, parent.sequenceDirection === 'forward').map((sign, index) => { const end = cursor + unit + (index === 11 ? parentMilliseconds % 12n : 0n); const item = freeze({ id: `${parent.id}/AD:${sign}`, level: 'antardasha', sign: signAt(sign), parentId: parent.id, startInstant: freeze({ epochMilliseconds: cursor.toString(), utc: new Date(Number(cursor)).toISOString() }), endInstant: freeze({ epochMilliseconds: end.toString(), utc: new Date(Number(end)).toISOString() }), durationExact: freeze({ numerator: parent.duration.years.toString(), denominator: '12', unit: 'dasha-year' }) }); cursor = end; return item; })); }
+function calculateCharaDasha({ birthInstant, ascendantCanonicalSiderealLongitude, bodies, profileId, asOfInstant = birthInstant, includeSubperiods = true } = {}) {
+  if (!bodies || typeof bodies !== 'object' || Array.isArray(bodies)) throw new TypeError('bodies must be an object keyed by canonical body name.'); const profile = resolveCharaDashaProfile(profileId); const birth = epoch(birthInstant, 'birthInstant'); const asOf = epoch(asOfInstant, 'asOfInstant'); if (typeof ascendantCanonicalSiderealLongitude !== 'number' || !Number.isFinite(ascendantCanonicalSiderealLongitude)) throw new TypeError('ascendantCanonicalSiderealLongitude must be finite.');
+  const start = classifySiderealLongitude(ascendantCanonicalSiderealLongitude).rashi.rashiIndex; const ninth = ((start + 7) % 12) + 1; const forward = isSavya(ninth); let cursor = birth;
+  const periods = freeze(sequence(start, forward).map((sign) => { const fact = duration(sign, bodies, profile); const milliseconds = BigInt(fact.years) * BigInt(profile.dashaYear.milliseconds); const end = cursor + milliseconds; const shell = { id: `MD:${sign}`, sign: signAt(sign), sequenceDirection: forward ? 'forward' : 'reverse', startInstant: freeze({ epochMilliseconds: cursor.toString(), utc: new Date(Number(cursor)).toISOString() }), endInstant: freeze({ epochMilliseconds: end.toString(), utc: new Date(Number(end)).toISOString() }), duration: fact, durationMilliseconds: milliseconds.toString() }; const period = freeze({ ...shell, level: 'mahadasha', children: includeSubperiods ? subperiods(shell, profile) : freeze([]) }); cursor = end; return period; }));
+  const active = periods.find((period) => BigInt(period.startInstant.epochMilliseconds) <= asOf && asOf < BigInt(period.endInstant.epochMilliseconds)) || null;
+  return freeze({ engineId: ENGINE_ID, engineVersion: ENGINE_VERSION, calculationStatus: 'complete', profileId: profile.id, startSign: signAt(start), ninthFromLagna: signAt(ninth), sequenceDirection: forward ? 'forward' : 'reverse', periods, activeAt: active, historicalPeriods: freeze(periods.filter((period) => BigInt(period.endInstant.epochMilliseconds) <= asOf)), upcomingPeriods: freeze(periods.filter((period) => BigInt(period.startInstant.epochMilliseconds) > asOf)), limitations: freeze(['First twelve-sign cycle only.', 'No exaltation/debilitation duration adjustment.', 'No interpretation or customer integration.']), provenance: freeze({ source: profile.source, profile, timeline: freeze({ birthInstant, asOfInstant, boundaryPolicy: profile.boundaryPolicy, dashaYearConvention: profile.dashaYear.id, materialization: 'integer milliseconds from exact whole-year sign durations' }) }) });
+}
+module.exports = { calculateCharaDasha, duration, sequence };
