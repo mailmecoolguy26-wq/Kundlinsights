@@ -87,7 +87,7 @@ function careerAnswerTiming(request, reply) {
   return Object.freeze({ record, failed: () => report('HANDLER_ERROR_RESPONSE') });
 }
 
-function createApi({ authVerifier, userResolver, birthProfileService, careerEventService = null, lifeEventService = null, careerEventAstrologyService = null, natalSummaryService = null, divisionalChartService = null, vimshottariService = null, transitSnapshotService = null, ashtakavargaService = null, secureReadingService, tarotService = null, careerAnswerService = null, careerDecisionService = null, propertyAnswerService = null, vehicleAnswerService = null, wealthAnswerService = null, relationshipAnswerService = null, familyExpansionAnswerService = null, careerChatOrchestrator = null, taraConversationService = null, purchaseService = null, razorpayPaymentService = null, appleNotificationService = null, googleRtdnService = null, notificationSelfService = null, accountDeletionService = null, publicAccountDeletionHtml = null, placeResolutionService = null, entitlementService, requestIdGenerator = crypto.randomUUID, corsAllowlist = [], isReady = () => true, logger = false, bodyLimit = 16 * 1024 } = {}) {
+function createApi({ authVerifier, userResolver, birthProfileService, careerEventService = null, lifeEventService = null, careerEventAstrologyService = null, natalSummaryService = null, divisionalChartService = null, vimshottariService = null, transitSnapshotService = null, ashtakavargaService = null, secureReadingService, tarotService = null, careerAnswerService = null, careerDecisionService = null, propertyAnswerService = null, vehicleAnswerService = null, wealthAnswerService = null, relationshipAnswerService = null, familyExpansionAnswerService = null, favourableTimeService = null, careerChatOrchestrator = null, taraConversationService = null, purchaseService = null, razorpayPaymentService = null, appleNotificationService = null, googleRtdnService = null, notificationSelfService = null, accountDeletionService = null, publicAccountDeletionHtml = null, placeResolutionService = null, entitlementService, requestIdGenerator = crypto.randomUUID, corsAllowlist = [], isReady = () => true, logger = false, bodyLimit = 16 * 1024 } = {}) {
   required(authVerifier, 'AUTH_VERIFIER'); if (typeof authVerifier.verifyRequest !== 'function') throw new TypeError('INVALID_AUTH_VERIFIER'); required(userResolver, 'USER_RESOLVER'); required(birthProfileService, 'BIRTH_PROFILE_SERVICE'); required(secureReadingService, 'SECURE_READING_SERVICE');
   if (!Array.isArray(corsAllowlist) || !corsAllowlist.every((origin) => typeof origin === 'string' && origin.startsWith('https://') && !origin.includes('*')) || typeof isReady !== 'function' || !Number.isInteger(bodyLimit) || bodyLimit < 1024 || bodyLimit > 16 * 1024) throw new TypeError('INVALID_API_RUNTIME_OPTIONS');
   const app = Fastify({ logger, bodyLimit, requestIdHeader: 'x-request-id', genReqId: () => requestIdGenerator() });
@@ -294,6 +294,10 @@ function createApi({ authVerifier, userResolver, birthProfileService, careerEven
       familyExpansionAnswer: publicDomainAnswer(await familyExpansionAnswerService.answer({ principal: request.principal, birthProfileId: id(request.params.id, 'BIRTH_PROFILE_ID'), intent: request.body && request.body.intent, includeInternalCalibration: true }), 'FAMILY_EXPANSION'),
       requestId: request.id,
     }));
+  }
+  if (favourableTimeService) {
+    if (typeof favourableTimeService.get !== 'function') throw new TypeError('INVALID_FAVOURABLE_TIME_SERVICE');
+    app.get('/v1/birth-profiles/:id/favourable-time', async (request) => ({ favourableTime: await favourableTimeService.get({ principal: request.principal, birthProfileId: id(request.params.id, 'BIRTH_PROFILE_ID') }), requestId: request.id }));
   }
   if (natalSummaryService) {
     if (typeof natalSummaryService.get !== 'function') throw new TypeError('INVALID_NATAL_SUMMARY_SERVICE');

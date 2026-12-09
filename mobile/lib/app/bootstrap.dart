@@ -82,6 +82,9 @@ import '../features/relationships/relationship_answer_controller.dart';
 import '../features/family_expansion/family_expansion_answer_api_repository.dart';
 import '../features/family_expansion/family_expansion_answer_repository.dart';
 import '../features/family_expansion/family_expansion_answer_controller.dart';
+import '../features/favourable_time/data/favourable_time_api_repository.dart';
+import '../features/favourable_time/domain/favourable_time_repository.dart';
+import '../features/favourable_time/favourable_time_controller.dart';
 import '../features/tarot/data/tarot_api_repository.dart';
 import '../features/tarot/domain/tarot_repository.dart';
 import '../features/tarot/tarot_controller.dart';
@@ -118,6 +121,7 @@ Future<void> bootstrap() async {
   final WealthAnswerRepository wealthAnswerRepository;
   final RelationshipAnswerRepository relationshipAnswerRepository;
   final FamilyExpansionAnswerRepository familyExpansionAnswerRepository;
+  final FavourableTimeRepository favourableTimeRepository;
   final TarotRepository tarotRepository;
   final AccountDeletionRepository accountDeletionRepository;
   FirebasePushNotificationService? pushNotifications;
@@ -177,6 +181,7 @@ Future<void> bootstrap() async {
         const UnavailableRelationshipAnswerRepository();
     familyExpansionAnswerRepository =
         const UnavailableFamilyExpansionAnswerRepository();
+    favourableTimeRepository = const UnavailableFavourableTimeRepository();
     tarotRepository = const UnavailableTarotRepository();
     accountDeletionRepository = const UnavailableAccountDeletionRepository();
   } else {
@@ -210,6 +215,7 @@ Future<void> bootstrap() async {
     familyExpansionAnswerRepository = FamilyExpansionAnswerApiRepository(
       apiClient,
     );
+    favourableTimeRepository = FavourableTimeApiRepository(apiClient);
     tarotRepository = TarotApiRepository(apiClient);
     accountDeletionRepository = AccountDeletionApiRepository(apiClient);
     careerAnswerRepository = DevelopmentFlags.careerPremiumUiPreviewEnabled
@@ -311,6 +317,9 @@ Future<void> bootstrap() async {
         ),
         familyExpansionAnswerRepositoryProvider.overrideWithValue(
           familyExpansionAnswerRepository,
+        ),
+        favourableTimeRepositoryProvider.overrideWithValue(
+          favourableTimeRepository,
         ),
         tarotRepositoryProvider.overrideWithValue(tarotRepository),
         accountDeletionRepositoryProvider.overrideWithValue(

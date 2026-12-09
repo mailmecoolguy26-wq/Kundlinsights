@@ -62,6 +62,8 @@ import '../../features/wealth/presentation/wealth_hub_screen.dart';
 import '../../features/relationships/relationship_answer_controller.dart';
 import '../../features/family_expansion/family_expansion_answer_controller.dart';
 import '../../features/relationships/presentation/relationship_hub_screen.dart';
+import '../../features/favourable_time/favourable_time_controller.dart';
+import '../../features/favourable_time/presentation/favourable_time_screen.dart';
 import '../../features/tarot/tarot_controller.dart';
 import '../../features/tarot/presentation/tarot_screens.dart';
 import '../../core/analytics/analytics.dart';
@@ -106,6 +108,7 @@ GoRouter createAppRouter(
   WealthAnswerController? wealthAnswers,
   RelationshipAnswerController? relationshipAnswers,
   FamilyExpansionAnswerController? familyExpansionAnswers,
+  FavourableTimeController? favourableTime,
   TarotController? tarot,
   RazorpayCareerPremiumController? razorpayPremium,
   required CareerExplanationLanguageController careerExplanationLanguage,
@@ -242,6 +245,15 @@ GoRouter createAppRouter(
                 familyController: familyExpansionAnswers,
               ),
       ),
+    ),
+    GoRoute(
+      path: '/favourable-time',
+      name: 'favourable-time',
+      builder: (context, state) => favourableTime == null
+          ? const Scaffold(
+              body: Center(child: Text('Favourable Time unavailable')),
+            )
+          : FavourableTimeScreen(controller: favourableTime),
     ),
     GoRoute(
       path: '/career',

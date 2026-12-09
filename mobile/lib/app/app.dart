@@ -47,6 +47,7 @@ import '../features/property/property_answer_controller.dart';
 import '../features/wealth/wealth_answer_controller.dart';
 import '../features/relationships/relationship_answer_controller.dart';
 import '../features/family_expansion/family_expansion_answer_controller.dart';
+import '../features/favourable_time/favourable_time_controller.dart';
 import '../features/tarot/tarot_controller.dart';
 
 class KundlInsightsApp extends ConsumerStatefulWidget {
@@ -92,6 +93,7 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
   late final WealthAnswerController _wealthAnswers;
   late final RelationshipAnswerController _relationshipAnswers;
   late final FamilyExpansionAnswerController _familyExpansionAnswers;
+  late final FavourableTimeController _favourableTime;
   late final TarotController _tarot;
   late final AccountDeletionController _accountDeletion;
   late final ProfileController _profiles;
@@ -181,6 +183,7 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
     _familyExpansionAnswers = ref.read(
       familyExpansionAnswerControllerProvider(profiles),
     );
+    _favourableTime = ref.read(favourableTimeControllerProvider(profiles));
     _tarot = ref.read(
       tarotControllerProvider((authController, _careerExplanationLanguage)),
     );
@@ -234,6 +237,7 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
       wealthAnswers: _wealthAnswers,
       relationshipAnswers: _relationshipAnswers,
       familyExpansionAnswers: _familyExpansionAnswers,
+      favourableTime: _favourableTime,
       tarot: _tarot,
       razorpayPremium: _razorpayPremium,
       careerExplanationLanguage: _careerExplanationLanguage,
@@ -368,6 +372,7 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
     _wealthAnswers.invalidateProfile(profileId);
     _relationshipAnswers.invalidateProfile(profileId);
     _familyExpansionAnswers.invalidateProfile(profileId);
+    _favourableTime.invalidateProfile(profileId);
   }
 
   Future<void> _drainPushIntents() async {
