@@ -37,7 +37,7 @@ function partialPlanet(planet, body) {
     digBala: unresolvedComponent('digBala', UNRESOLVED.digBala, 'Dig Bala requires approved angular points.'),
     kalaBala: unresolvedComponent('kalaBala', UNRESOLVED.kalaBala, 'Kala Bala remains methodology- and astronomy-blocked.'),
     cheshtaBala: unresolvedComponent('cheshtaBala', UNRESOLVED.cheshtaBala, 'Cheshta Bala remains methodology- and ephemeris-blocked.'),
-    naisargikaBala: calculateNaisargikaBala(planet),
+    naisargikaBala: calculateNaisargikaBala(planet, { rulesetId: SHADBALA_CORE_RULESET_ID }),
     drikBala: unresolvedComponent('drikBala', UNRESOLVED.drikBala, 'Drik Bala is not the existing full Rashi Drishti engine.'),
     planetaryWarAdjustment: unresolvedComponent('planetaryWarAdjustment', UNRESOLVED.planetaryWarAdjustment, 'Planetary war is not silently included in Kala Bala.')
   });

@@ -4,9 +4,49 @@ const assert = require('node:assert/strict');
 const shadbala = require('../../src/shadbala');
 
 test('returns the source-backed natural constants for every classical planet', () => {
-  const expected = { Sun: 60, Moon: 51, Mars: 17, Mercury: 26, Jupiter: 34, Venus: 43, Saturn: 9 };
+  const expected = { Sun: 60, Moon: 360 / 7, Mars: 120 / 7, Mercury: 180 / 7, Jupiter: 240 / 7, Venus: 300 / 7, Saturn: 60 / 7 };
   for (const [planet, virupas] of Object.entries(expected)) assert.equal(shadbala.calculateNaisargikaBala(planet).rawVirupas, virupas);
   assert.throws(() => shadbala.calculateNaisargikaBala('Rahu'), /seven classical/);
+});
+
+test('keeps legacy Naisargika integers isolated from the Santhanam exact-fraction convention', () => {
+  assert.equal(shadbala.calculateNaisargikaBala('Saturn').rawVirupas, 60 / 7);
+  assert.equal(shadbala.calculateNaisargikaBala('Sun').rawVirupas, 60);
+  assert.equal(shadbala.calculateNaisargikaBala('Mars', { rulesetId: shadbala.SHADBALA_CORE_RULESET_ID }).rawVirupas, 17);
+  assert.equal(shadbala.calculateNaisargikaBala('Mars').rulesetId, shadbala.SHADBALA_SANTHANAM_ENGINEERING_RULESET_ID);
+});
+
+test('calculates Ojayugma across D1/D9 parity, including Mercury and Saturn', () => {
+  assert.equal(shadbala.calculateOjayugmaBala('Sun', 0).rawVirupas, 30);
+  assert.equal(shadbala.calculateOjayugmaBala('Moon', 30).rawVirupas, 30);
+  assert.equal(shadbala.calculateOjayugmaBala('Mercury', 30).rawVirupas, 0);
+  assert.equal(shadbala.calculateOjayugmaBala('Saturn', 30).rawVirupas, 0);
+});
+
+test('calculates provisional Sanskrit-order Drekkana at exact boundaries', () => {
+  assert.equal(shadbala.calculateDrekkanaBala('Sun', 0).rawVirupas, 15);
+  assert.equal(shadbala.calculateDrekkanaBala('Mercury', 10).rawVirupas, 15);
+  assert.equal(shadbala.calculateDrekkanaBala('Venus', 20).rawVirupas, 15);
+  assert.equal(shadbala.calculateDrekkanaBala('Sun', 10 - 1e-10).rawVirupas, 15);
+  assert.equal(shadbala.calculateDrekkanaBala('Sun', 10).rawVirupas, 0);
+});
+
+test('maps all whole-sign houses for Kendradi and maps Saptavargaja scoring without aggregation', () => {
+  const expected = [60,30,15,60,30,15,60,30,15,60,30,15];
+  expected.forEach((value, index) => assert.equal(shadbala.calculateKendradiBala('Sun', index * 30, 0).rawVirupas, value));
+  assert.equal(shadbala.scoreSaptavargajaDignity('moolatrikona'), 45);
+  assert.equal(shadbala.scoreSaptavargajaDignity('greatEnemy'), 2);
+  assert.throws(() => shadbala.scoreSaptavargajaDignity('exalted'), /Unsupported/);
+});
+
+test('calculates Dig Bala only from materialized validated angle inputs', () => {
+  const angles = { ascendantDegrees: 0, descendantDegrees: 180, midheavenDegrees: 90, imumCoeliDegrees: 270, coordinateProvenance: { provider: 'synthetic-test' } };
+  assert.equal(shadbala.calculateDigBala('Sun', 270, angles).rawVirupas, 0);
+  assert.equal(shadbala.calculateDigBala('Sun', 0, angles).rawVirupas, 30);
+  assert.equal(shadbala.calculateDigBala('Sun', 90, angles).rawVirupas, 60);
+  assert.equal(shadbala.calculateDigBala('Saturn', 180, angles).rawVirupas, 60);
+  assert.throws(() => shadbala.calculateDigBala('Sun', 0, { ...angles, descendantDegrees: 179 }), /opposite/);
+  assert.throws(() => shadbala.calculateDigBala('Sun', 0, { ascendantDegrees: 0 }), /finite angle/);
 });
 
 test('converts units without presentation rounding and rounds only explicitly', () => {
