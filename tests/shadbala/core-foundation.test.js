@@ -49,6 +49,14 @@ test('calculates Dig Bala only from materialized validated angle inputs', () => 
   assert.throws(() => shadbala.calculateDigBala('Sun', 0, { ascendantDegrees: 0 }), /finite angle/);
 });
 
+test('adapts native Swiss Ascendant/MC axes only when the binding exposes both', () => {
+  const binding = { constants: { SEFLG_SIDEREAL: 64, OK: 0 }, houses_ex2: () => ({ flag: 0, error: '', data: { points: [359, 89] } }) };
+  const result = shadbala.calculateSwissNativeDigAngles({ nativeAdapter: { binding }, jdUt: 2450000.5, observer: { latitude: 10, longitude: 20, coordinateReference: 'WGS84' }, calculationStatus: 'SYNTHETIC_TEST' });
+  assert.equal(result.availability, 'calculated'); assert.equal(result.angles.descendantDegrees, 179); assert.equal(result.angles.imumCoeliDegrees, 269);
+  const missing = shadbala.calculateSwissNativeDigAngles({ nativeAdapter: { binding: { ...binding, houses_ex2: () => ({ flag: 0, data: { points: [1] } }) } }, jdUt: 1, observer: { latitude: 0, longitude: 0, coordinateReference: 'WGS84' } });
+  assert.equal(missing.availability, 'unavailable');
+});
+
 test('requires explicit provenance-bearing classifications to aggregate Saptavargaja and all five compatible components for Sthana', () => {
   const evidence = shadbala.REQUIRED_VARGAS.map((vargaId) => ({ vargaId, dignityStatus: 'friend', rulesetId: shadbala.SHADBALA_SANTHANAM_ENGINEERING_RULESET_ID, provenance: { fixture: 'synthetic' } }));
   const saptavargaja = shadbala.calculateSaptavargajaBala(evidence);
