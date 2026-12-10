@@ -49,6 +49,16 @@ test('calculates Dig Bala only from materialized validated angle inputs', () => 
   assert.throws(() => shadbala.calculateDigBala('Sun', 0, { ascendantDegrees: 0 }), /finite angle/);
 });
 
+test('requires explicit provenance-bearing classifications to aggregate Saptavargaja and all five compatible components for Sthana', () => {
+  const evidence = shadbala.REQUIRED_VARGAS.map((vargaId) => ({ vargaId, dignityStatus: 'friend', rulesetId: shadbala.SHADBALA_SANTHANAM_ENGINEERING_RULESET_ID, provenance: { fixture: 'synthetic' } }));
+  const saptavargaja = shadbala.calculateSaptavargajaBala(evidence);
+  assert.equal(saptavargaja.rawVirupas, 105);
+  assert.throws(() => shadbala.calculateSaptavargajaBala(evidence.map((item, i) => i === 0 ? { ...item, provenance: null } : item)), /provenance/);
+  const parts = { ucchaBala: shadbala.calculateUcchaBala('Sun', 10, { rulesetId: shadbala.SHADBALA_SANTHANAM_ENGINEERING_RULESET_ID }), saptavargajaBala: saptavargaja, ojayugmaBala: shadbala.calculateOjayugmaBala('Sun', 0), kendradiBala: shadbala.calculateKendradiBala('Sun', 0, 0), drekkanaBala: shadbala.calculateDrekkanaBala('Sun', 0) };
+  assert.equal(shadbala.calculateSthanaBala(parts).rawVirupas, 270);
+  assert.equal(shadbala.calculateSthanaBala({ ...parts, saptavargajaBala: null }).availability, 'unavailable');
+});
+
 test('converts units without presentation rounding and rounds only explicitly', () => {
   const raw = 123.456789;
   assert.ok(Math.abs(shadbala.rupasToVirupas(shadbala.virupasToRupas(raw)) - raw) < 1e-12);
