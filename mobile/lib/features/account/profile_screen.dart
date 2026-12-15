@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../profiles/profile_controller.dart';
 import '../readings/career_explanation_language.dart';
 import '../../core/push/push_notification_service.dart';
+import 'account_deletion_controller.dart';
 
 import 'package:go_router/go_router.dart';
 
@@ -16,12 +18,20 @@ class ProfileScreen extends StatelessWidget {
     required this.profileController,
     this.careerExplanationLanguage,
     this.pushNotifications,
+    this.accountDeletion,
+    this.privacyPolicyUrl,
+    this.termsOfServiceUrl,
+    this.accountDeletionUrl,
   });
 
   final AuthController authController;
   final ProfileController profileController;
   final CareerExplanationLanguageController? careerExplanationLanguage;
   final PushRuntime? pushNotifications;
+  final AccountDeletionController? accountDeletion;
+  final Uri? privacyPolicyUrl;
+  final Uri? termsOfServiceUrl;
+  final Uri? accountDeletionUrl;
 
   static const _midnight = Color(0xFF061A1A);
   static const _alabaster = Color(0xFFF7F4EC);
@@ -34,6 +44,7 @@ class ProfileScreen extends StatelessWidget {
     if (careerExplanationLanguage != null) {
       listenables.add(careerExplanationLanguage!);
     }
+    if (accountDeletion != null) listenables.add(accountDeletion!);
     return AnimatedBuilder(
       animation: Listenable.merge(listenables),
       builder: (context, child) {
@@ -102,7 +113,81 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   _NotificationSettings(service: pushNotifications!),
                 ],
+                if (privacyPolicyUrl != null ||
+                    termsOfServiceUrl != null ||
+                    accountDeletionUrl != null) ...[
+                  const SizedBox(height: 12),
+                  if (privacyPolicyUrl != null)
+                    _SettingsRow(
+                      title: 'Privacy Policy',
+                      subtitle: 'How TaraVerse handles your data',
+                      onTap: () => _open(privacyPolicyUrl!),
+                    ),
+                  if (termsOfServiceUrl != null) ...[
+                    const SizedBox(height: 12),
+                    _SettingsRow(
+                      title: 'Terms of Service',
+                      subtitle: 'Terms for using TaraVerse',
+                      onTap: () => _open(termsOfServiceUrl!),
+                    ),
+                  ],
+                  if (accountDeletionUrl != null) ...[
+                    const SizedBox(height: 12),
+                    _SettingsRow(
+                      title: 'Account deletion help',
+                      subtitle: 'Open the public account deletion page',
+                      onTap: () => _open(accountDeletionUrl!),
+                    ),
+                  ],
+                ],
                 const SizedBox(height: 44),
+                if (accountDeletion != null) ...[
+                  if (accountDeletion!.errorMessage != null)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          accountDeletion!.errorMessage!,
+                          style: const TextStyle(
+                            color: Color(0xFFE98686),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('delete-account-button'),
+                    onPressed:
+                        accountDeletion!.state == AccountDeletionState.deleting
+                        ? null
+                        : () => _confirmDeletion(context, accountDeletion!),
+                    icon:
+                        accountDeletion!.state == AccountDeletionState.deleting
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFFE98686),
+                            ),
+                          )
+                        : const Icon(Icons.delete_forever_outlined),
+                    label: Text(
+                      accountDeletion!.state == AccountDeletionState.deleting
+                          ? 'Deleting account…'
+                          : 'Delete Account',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      foregroundColor: const Color(0xFFE98686),
+                      side: const BorderSide(color: Color(0x66E98686)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (authController.signOutError != null)
                   Semantics(
                     liveRegion: true,
@@ -150,6 +235,85 @@ class ProfileScreen extends StatelessWidget {
       },
     );
   }
+
+  Future<void> _open(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  Future<void> _confirmDeletion(
+    BuildContext context,
+    AccountDeletionController controller,
+  ) async {
+    final understood = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Permanently delete account?'),
+        content: const Text(
+          'This deletes your birth profiles, readings, Ask Tara conversations, Life Events, Tarot history, and personalized entitlements. This cannot be undone.\n\nApple or Google subscriptions are managed separately and are not automatically cancelled. Limited payment records may be retained where legally required.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('continue-account-deletion'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (understood != true || !context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _DeleteConfirmationDialog(),
+    );
+    if (confirmed == true) await controller.deleteAccount('DELETE');
+  }
+}
+
+class _DeleteConfirmationDialog extends StatefulWidget {
+  const _DeleteConfirmationDialog();
+
+  @override
+  State<_DeleteConfirmationDialog> createState() =>
+      _DeleteConfirmationDialogState();
+}
+
+class _DeleteConfirmationDialogState extends State<_DeleteConfirmationDialog> {
+  final input = TextEditingController();
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Confirm account deletion'),
+    content: TextField(
+      key: const ValueKey('delete-account-confirmation'),
+      controller: input,
+      autofocus: true,
+      autocorrect: false,
+      decoration: const InputDecoration(labelText: 'Type DELETE to confirm'),
+      onChanged: (_) => setState(() {}),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const ValueKey('confirm-account-deletion'),
+        onPressed: input.text == 'DELETE'
+            ? () => Navigator.pop(context, true)
+            : null,
+        child: const Text('Delete permanently'),
+      ),
+    ],
+  );
 }
 
 class _CareerReadingLanguageSelector extends StatelessWidget {

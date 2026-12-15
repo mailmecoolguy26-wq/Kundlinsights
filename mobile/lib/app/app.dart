@@ -18,6 +18,7 @@ import '../core/push/push_runtime_boundaries.dart';
 import '../core/storage/secure_state_store.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/domain/auth_repository.dart';
+import '../features/account/account_deletion_controller.dart';
 import '../features/profiles/profile_controller.dart';
 import '../features/natal/natal_summary_controller.dart';
 import '../features/divisional/divisional_chart_controller.dart';
@@ -46,6 +47,7 @@ import '../features/property/property_answer_controller.dart';
 import '../features/wealth/wealth_answer_controller.dart';
 import '../features/relationships/relationship_answer_controller.dart';
 import '../features/family_expansion/family_expansion_answer_controller.dart';
+import '../features/favourable_time/favourable_time_controller.dart';
 import '../features/tarot/tarot_controller.dart';
 
 class KundlInsightsApp extends ConsumerStatefulWidget {
@@ -58,6 +60,9 @@ class KundlInsightsApp extends ConsumerStatefulWidget {
     this.foregroundEvents,
     this.razorpayPaymentApi,
     this.razorpayCheckout,
+    this.privacyPolicyUrl,
+    this.termsOfServiceUrl,
+    this.accountDeletionUrl,
   });
   final AuthController authController;
   final SplashLaunchGate? splashLaunchGate;
@@ -66,6 +71,9 @@ class KundlInsightsApp extends ConsumerStatefulWidget {
   final Stream<SafeForegroundPush>? foregroundEvents;
   final PaymentApiClient? razorpayPaymentApi;
   final RazorpayCheckout? razorpayCheckout;
+  final Uri? privacyPolicyUrl;
+  final Uri? termsOfServiceUrl;
+  final Uri? accountDeletionUrl;
 
   @override
   ConsumerState<KundlInsightsApp> createState() => _KundlInsightsAppState();
@@ -85,7 +93,9 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
   late final WealthAnswerController _wealthAnswers;
   late final RelationshipAnswerController _relationshipAnswers;
   late final FamilyExpansionAnswerController _familyExpansionAnswers;
+  late final FavourableTimeController _favourableTime;
   late final TarotController _tarot;
+  late final AccountDeletionController _accountDeletion;
   late final ProfileController _profiles;
   late final CareerReadingGenerationController _generation;
   late final PushNavigationAdapter _pushNavigation;
@@ -173,8 +183,12 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
     _familyExpansionAnswers = ref.read(
       familyExpansionAnswerControllerProvider(profiles),
     );
+    _favourableTime = ref.read(favourableTimeControllerProvider(profiles));
     _tarot = ref.read(
       tarotControllerProvider((authController, _careerExplanationLanguage)),
+    );
+    _accountDeletion = ref.read(
+      accountDeletionControllerProvider(authController),
     );
     final premiumProduct = ref.read(careerPremiumProductControllerProvider);
     final premiumPurchase = ref.read(
@@ -223,12 +237,17 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
       wealthAnswers: _wealthAnswers,
       relationshipAnswers: _relationshipAnswers,
       familyExpansionAnswers: _familyExpansionAnswers,
+      favourableTime: _favourableTime,
       tarot: _tarot,
       razorpayPremium: _razorpayPremium,
       careerExplanationLanguage: _careerExplanationLanguage,
       splashLaunchGate: _splashLaunchGate,
       pushNotifications: widget.pushNotifications,
       pushPermissionPrompt: _pushPermissionPrompt,
+      accountDeletion: _accountDeletion,
+      privacyPolicyUrl: widget.privacyPolicyUrl,
+      termsOfServiceUrl: widget.termsOfServiceUrl,
+      accountDeletionUrl: widget.accountDeletionUrl,
     );
     _pushNavigation = PushNavigationAdapter(
       router: _GoRouterPushRouteNavigator(_router),
@@ -353,6 +372,7 @@ class _KundlInsightsAppState extends ConsumerState<KundlInsightsApp>
     _wealthAnswers.invalidateProfile(profileId);
     _relationshipAnswers.invalidateProfile(profileId);
     _familyExpansionAnswers.invalidateProfile(profileId);
+    _favourableTime.invalidateProfile(profileId);
   }
 
   Future<void> _drainPushIntents() async {

@@ -87,7 +87,7 @@ function careerAnswerTiming(request, reply) {
   return Object.freeze({ record, failed: () => report('HANDLER_ERROR_RESPONSE') });
 }
 
-function createApi({ authVerifier, userResolver, birthProfileService, careerEventService = null, lifeEventService = null, careerEventAstrologyService = null, natalSummaryService = null, divisionalChartService = null, vimshottariService = null, transitSnapshotService = null, ashtakavargaService = null, secureReadingService, tarotService = null, careerAnswerService = null, careerDecisionService = null, propertyAnswerService = null, vehicleAnswerService = null, wealthAnswerService = null, relationshipAnswerService = null, familyExpansionAnswerService = null, careerChatOrchestrator = null, taraConversationService = null, purchaseService = null, razorpayPaymentService = null, appleNotificationService = null, googleRtdnService = null, notificationSelfService = null, placeResolutionService = null, entitlementService, requestIdGenerator = crypto.randomUUID, corsAllowlist = [], isReady = () => true, logger = false, bodyLimit = 16 * 1024 } = {}) {
+function createApi({ authVerifier, userResolver, birthProfileService, careerEventService = null, lifeEventService = null, careerEventAstrologyService = null, natalSummaryService = null, divisionalChartService = null, vimshottariService = null, transitSnapshotService = null, ashtakavargaService = null, secureReadingService, tarotService = null, careerAnswerService = null, careerDecisionService = null, propertyAnswerService = null, vehicleAnswerService = null, wealthAnswerService = null, relationshipAnswerService = null, familyExpansionAnswerService = null, favourableTimeService = null, careerChatOrchestrator = null, taraConversationService = null, purchaseService = null, razorpayPaymentService = null, appleNotificationService = null, googleRtdnService = null, notificationSelfService = null, accountDeletionService = null, publicAccountDeletionHtml = null, placeResolutionService = null, entitlementService, requestIdGenerator = crypto.randomUUID, corsAllowlist = [], isReady = () => true, logger = false, bodyLimit = 16 * 1024 } = {}) {
   required(authVerifier, 'AUTH_VERIFIER'); if (typeof authVerifier.verifyRequest !== 'function') throw new TypeError('INVALID_AUTH_VERIFIER'); required(userResolver, 'USER_RESOLVER'); required(birthProfileService, 'BIRTH_PROFILE_SERVICE'); required(secureReadingService, 'SECURE_READING_SERVICE');
   if (!Array.isArray(corsAllowlist) || !corsAllowlist.every((origin) => typeof origin === 'string' && origin.startsWith('https://') && !origin.includes('*')) || typeof isReady !== 'function' || !Number.isInteger(bodyLimit) || bodyLimit < 1024 || bodyLimit > 16 * 1024) throw new TypeError('INVALID_API_RUNTIME_OPTIONS');
   const app = Fastify({ logger, bodyLimit, requestIdHeader: 'x-request-id', genReqId: () => requestIdGenerator() });
@@ -97,10 +97,15 @@ function createApi({ authVerifier, userResolver, birthProfileService, careerEven
     try { done(null, JSON.parse(body.toString('utf8'))); } catch (error) { done(error); }
   });
   app.register(cors, { origin: (origin, callback) => callback(null, !!origin && corsAllowlist.includes(origin)), methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['authorization', 'content-type', 'idempotency-key'], exposedHeaders: ['x-request-id', 'x-tara-request-id'], credentials: false, strictPreflight: true, logLevel: 'silent' });
-  app.addHook('preHandler', async (request) => { const pathname = request.url.split('?', 1)[0]; if (pathname === '/health' || pathname === '/ready' || pathname === '/v1/webhooks/apple' || pathname === '/v1/webhooks/google' || pathname === '/v1/payments/razorpay/webhook') return; request.principal = await authVerifier.verifyRequest(request); });
+  app.addHook('preHandler', async (request) => { const pathname = request.url.split('?', 1)[0]; if (pathname === '/health' || pathname === '/ready' || pathname === '/account-deletion' || pathname === '/v1/webhooks/apple' || pathname === '/v1/webhooks/google' || pathname === '/v1/payments/razorpay/webhook') return; request.principal = await authVerifier.verifyRequest(request); });
   app.setErrorHandler((error, request, reply) => { const out = mapApiError(error); reply.code(out.statusCode).send({ ...out.body, requestId: request.id }); });
   app.get('/health', async () => ({ status: 'ok' })); app.get('/ready', async (request, reply) => { if (!isReady()) { reply.code(503); return { status: 'not-ready' }; } return { status: 'ready' }; });
+  if (publicAccountDeletionHtml) app.get('/account-deletion', async (request, reply) => reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'").header('x-content-type-options', 'nosniff').type('text/html; charset=utf-8').send(publicAccountDeletionHtml));
   app.get('/v1/me', async (request) => { const user = await userResolver.resolve(request.principal); return { user: { id: user.id, status: user.status }, requestId: request.id }; });
+  if (accountDeletionService) {
+    if (typeof accountDeletionService.deleteAccount !== 'function') throw new TypeError('INVALID_ACCOUNT_DELETION_SERVICE');
+    app.delete('/v1/me', async (request) => ({ deletion: await accountDeletionService.deleteAccount({ principal: request.principal, confirmation: request.body && request.body.confirmation }), requestId: request.id }));
+  }
   app.get('/v1/me/entitlements', async (request) => {
     if (typeof secureReadingService.getReadingEntitlementStatus !== 'function') throw new TypeError('INVALID_SECURE_READING_SERVICE');
     return { entitlements: await secureReadingService.getReadingEntitlementStatus({ principal: request.principal, birthProfileId: id(request.query && request.query.birthProfileId, 'BIRTH_PROFILE_ID') }), requestId: request.id };
@@ -289,6 +294,10 @@ function createApi({ authVerifier, userResolver, birthProfileService, careerEven
       familyExpansionAnswer: publicDomainAnswer(await familyExpansionAnswerService.answer({ principal: request.principal, birthProfileId: id(request.params.id, 'BIRTH_PROFILE_ID'), intent: request.body && request.body.intent, includeInternalCalibration: true }), 'FAMILY_EXPANSION'),
       requestId: request.id,
     }));
+  }
+  if (favourableTimeService) {
+    if (typeof favourableTimeService.get !== 'function') throw new TypeError('INVALID_FAVOURABLE_TIME_SERVICE');
+    app.get('/v1/birth-profiles/:id/favourable-time', async (request) => ({ favourableTime: await favourableTimeService.get({ principal: request.principal, birthProfileId: id(request.params.id, 'BIRTH_PROFILE_ID') }), requestId: request.id }));
   }
   if (natalSummaryService) {
     if (typeof natalSummaryService.get !== 'function') throw new TypeError('INVALID_NATAL_SUMMARY_SERVICE');

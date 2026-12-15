@@ -19,14 +19,17 @@
   "author": "",
   "license": "UNLICENSED",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@apple/app-store-server-library": "^3.1.0",
-    "@aws-sdk/client-kms": "3.879.0",
+    "@aws-sdk/client-kms": "3.1184.0",
     "@fastify/cors": "11.3.0",
     "astronomy-engine": "2.1.17",
-    "fastify": "^5.11.0",
-    "firebase-admin": "^13.10.0",
-    "googleapis": "^178.0.0",
+    "fastify": "^5.12.8",
+    "firebase-admin": "^14.5.1",
+    "googleapis": "^178.1.1",
     "jose": "^6.2.4",
     "pg": "^8.23.0",
     "sweph": "2.10.3-7"

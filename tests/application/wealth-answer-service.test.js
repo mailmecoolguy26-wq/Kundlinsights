@@ -1,10 +1,28 @@
 'use strict';
 const test=require('node:test'); const assert=require('node:assert/strict');
-const {WealthAnswerService,WEALTH_WINDOW_HORIZON_DAYS,d1Evidence,dashaEvidence,classify,rankRelative,savEvidence,bavEvidence,parentDashaEvidence,pdRefinement,exactParentPeriods,pdSegments,sampleInstants,sampledTransitEvidence,candidateState,coalesceCandidates,rankCandidate,selectStrongerWindow}=require('../../src/application/wealth');
+const {WealthAnswerService,WEALTH_WINDOW_HORIZON_DAYS,d1Evidence,d2Evidence,dashaEvidence,classify,rankRelative,savEvidence,bavEvidence,parentDashaEvidence,pdRefinement,exactParentPeriods,pdSegments,sampleInstants,sampledTransitEvidence,candidateState,coalesceCandidates,rankCandidate,selectStrongerWindow}=require('../../src/application/wealth');
+const goldenFixture=require('../development/golden-fixtures/current-production-profile.fixture.json');
 function houses(){return {houses:Array.from({length:12},(_,i)=>({houseNumber:i+1,rashiHouseLord:i+1===2?'Moon':i+1===11?'Venus':i+1===6?'Saturn':'Sun'})),planetaryAssignments:[{body:'Moon',rashiHouseNumber:2},{body:'Venus',rashiHouseNumber:11},{body:'Saturn',rashiHouseNumber:6}]};}
 const period={md:'moon',ad:'venus',pd:'sun',start:'2027-01-01T00:00:00.000Z',end:'2027-06-01T00:00:00.000Z',adStart:'2027-01-01T00:00:00.000Z',adEnd:'2027-12-01T00:00:00.000Z'};
 test('Wealth Rules v1 keeps D1 and MD/AD dominant over confirmation-only layers',()=>{const d1=d1Evidence(houses()); const dasha=dashaEvidence(houses(),period); assert.equal(d1.state,'SUPPORTIVE_FOUNDATION'); assert.equal(dasha.eligible,true); assert.equal(classify({d1,dasha,d2:{reinforcement:'REINFORCES'}}),'Supportive'); assert.notEqual(classify({d1:{...d1,state:'UNCLEAR_FOUNDATION'},dasha:{...dasha,eligible:false,state:'NO_RELEVANCE'},d2:{reinforcement:'REINFORCES'}}),'Supportive');});
 test('Wealth Rules v1 does not translate financial activity into gain',()=>{const d1=d1Evidence(houses()); const caution=dashaEvidence(houses(),{...period,md:'saturn',ad:'saturn'}); assert.notEqual(classify({d1,dasha:caution,d2:{reinforcement:'NEUTRAL'}}),'Supportive');});
+
+test('Wealth Hora evidence uses the approved D2 adapter and remains confirmation-only',()=>{
+  const longitudes=goldenFixture.sources[0].values.astronomy.longitudes;
+  const natal={bodies:Object.fromEntries(Object.entries(longitudes).map(([body,siderealLongitudeDegrees])=>[body,{siderealLongitudeDegrees}]))};
+  const d2=d2Evidence(natal);
+  assert.equal(d2.available,true);
+  assert.equal(d2.rulesetId,'parashari-hora-v1');
+  assert.ok(d2.evidence);
+  const d1=d1Evidence(houses()), dasha=dashaEvidence(houses(),period);
+  assert.equal(classify({d1,dasha,d2}),'Supportive');
+  assert.equal(classify({d1,dasha,d2:{reinforcement:'NEUTRAL'}}),'Improving');
+});
+
+test('missing D2 input stays conservative while malformed coordinates fail visibly',()=>{
+  assert.deepEqual(d2Evidence(null),{available:false,rulesetId:'parashari-hora-v1',reinforcement:'UNAVAILABLE',evidence:null});
+  assert.throws(()=>d2Evidence({bodies:{Ascendant:{siderealLongitudeDegrees:Number.NaN}}}),/finite number/);
+});
 
 function instant(value){return {utc:value,epochMilliseconds:BigInt(Date.parse(value))};}
 function hierarchy(){

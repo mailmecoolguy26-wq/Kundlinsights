@@ -18,6 +18,9 @@ class AppConfig {
     this.applePaymentEnvironment,
     this.razorpayKeyId,
     this.razorpayCareerPremiumEnabled = false,
+    this.privacyPolicyUrl,
+    this.termsOfServiceUrl,
+    this.accountDeletionUrl,
   });
 
   final String supabaseUrl;
@@ -38,6 +41,9 @@ class AppConfig {
   final String? applePaymentEnvironment;
   final String? razorpayKeyId;
   final bool razorpayCareerPremiumEnabled;
+  final Uri? privacyPolicyUrl;
+  final Uri? termsOfServiceUrl;
+  final Uri? accountDeletionUrl;
 
   /// Razorpay is opt-in: both the public checkout key and feature policy are
   /// required. Apple and Google selection remain independent of this policy.
@@ -64,6 +70,9 @@ class AppConfig {
     this.applePaymentEnvironment,
     this.razorpayKeyId,
     this.razorpayCareerPremiumEnabled = false,
+    this.privacyPolicyUrl,
+    this.termsOfServiceUrl,
+    this.accountDeletionUrl,
   });
 
   static AppConfig? fromEnvironment() {
@@ -113,6 +122,9 @@ class AppConfig {
     const razorpayCareerPremiumEnabled = bool.fromEnvironment(
       'RAZORPAY_CAREER_PREMIUM_ENABLED',
     );
+    const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
+    const termsOfServiceUrl = String.fromEnvironment('TERMS_OF_SERVICE_URL');
+    const accountDeletionUrl = String.fromEnvironment('ACCOUNT_DELETION_URL');
     if (url.isEmpty || key.isEmpty || api.isEmpty) return null;
     final supabase = Uri.tryParse(url);
     final base = validateApiBaseUrl(
@@ -172,7 +184,25 @@ class AppConfig {
           : null,
       razorpayKeyId: razorpayKeyId.isEmpty ? null : razorpayKeyId,
       razorpayCareerPremiumEnabled: razorpayCareerPremiumEnabled,
+      privacyPolicyUrl: _optionalPublicUrl(privacyPolicyUrl),
+      termsOfServiceUrl: _optionalPublicUrl(termsOfServiceUrl),
+      accountDeletionUrl: _optionalPublicUrl(accountDeletionUrl),
     );
+  }
+
+  static Uri? _optionalPublicUrl(String value) {
+    if (value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !uri.isAbsolute ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.hasFragment) {
+      throw const FormatException(
+        'Legal and account deletion URLs must be absolute HTTPS URLs.',
+      );
+    }
+    return uri;
   }
 
   /// Allows TLS endpoints everywhere and loopback endpoints only for local

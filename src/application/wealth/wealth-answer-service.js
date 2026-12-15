@@ -45,7 +45,12 @@ function d1Evidence(houses) {
   const state = primary.length >= 2 ? 'SUPPORTIVE_FOUNDATION' : primary.length ? 'LIMITED_FOUNDATION' : 'UNCLEAR_FOUNDATION';
   return freeze({ state, factors: freeze(factors), primary, secondary, caution, primaryHouses: PRIMARY_HOUSES, secondaryHouses: SECONDARY_HOUSES, cautionHouses: CAUTION_HOUSES });
 }
-function d2Evidence(natal) { try { const evidence = d1Evidence(calculateChartCoordinates(natal, 'd2').houses); return freeze({ available: true, rulesetId: 'parashari-hora-v1', reinforcement: evidence.state === 'SUPPORTIVE_FOUNDATION' ? 'REINFORCES' : evidence.state === 'UNCLEAR_FOUNDATION' ? 'WEAKENS' : 'NEUTRAL', evidence }); } catch (_) { return freeze({ available: false, rulesetId: 'parashari-hora-v1', reinforcement: 'UNAVAILABLE', evidence: null }); } }
+function d2Evidence(natal) {
+  if (!natal || !natal.bodies || !natal.bodies.Ascendant) return freeze({ available: false, rulesetId: 'parashari-hora-v1', reinforcement: 'UNAVAILABLE', evidence: null });
+  const chart = calculateChartCoordinates(natal, 'd2');
+  const evidence = d1Evidence(chart.houses);
+  return freeze({ available: true, rulesetId: chart.coordinates.Ascendant.varga.varga.rulesetVersion, reinforcement: evidence.state === 'SUPPORTIVE_FOUNDATION' ? 'REINFORCES' : evidence.state === 'UNCLEAR_FOUNDATION' ? 'WEAKENS' : 'NEUTRAL', evidence });
+}
 
 function parentDashaEvidence(houses, parent) {
   if (!parent) return freeze({ state: 'NO_RELEVANCE', eligible: false, factors: freeze([]), periods: null, strength: 0 });

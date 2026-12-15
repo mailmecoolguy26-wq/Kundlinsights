@@ -36,7 +36,15 @@ void main() {
       expect(adapter.request.data, {'intent': 'RELATIONSHIP_OUTLOOK'});
       expect(answer.state, 'Consolidation');
       expect(answer.strongerWindow?.temporalStatus, 'CURRENT');
+      expect(
+        answer.strongerWindow?.marriageV2Classification,
+        'SUPPORTIVE_WITH_CONDITIONS',
+      );
       expect(answer.marriageOutlook?.message, contains('supportive'));
+      expect(
+        answer.marriageOutlook?.marriageV2Classification,
+        'SUPPORTIVE_WITH_CONDITIONS',
+      );
       expect(answer.detailedAstrology.containsKey('d9Navamsa'), isTrue);
     },
   );
@@ -90,11 +98,13 @@ class _Adapter implements HttpClientAdapter {
             'end': '2026-11-20T00:00:00.000Z',
             'state': 'Consolidation',
             'temporalStatus': 'CURRENT',
+            'marriageV2Classification': 'SUPPORTIVE_WITH_CONDITIONS',
           },
           'marriageOutlook': {
             'state': 'COMMITMENT_SUPPORTIVE',
             'message': 'This period is relatively supportive for commitment.',
             'limitations': ['NO_GUARANTEED_MARRIAGE'],
+            'marriageV2Classification': 'SUPPORTIVE_WITH_CONDITIONS',
           },
           'detailedAstrology': {
             'd9Navamsa': {'confirmation': 'Neutral'},

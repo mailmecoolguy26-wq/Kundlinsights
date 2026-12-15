@@ -8,6 +8,7 @@ import '../../features/account/profile_screen.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/presentation/auth_screens.dart';
+import '../../features/account/account_deletion_controller.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/insights/insights_screen.dart';
 import '../../features/kundli/kundli_screen.dart';
@@ -61,6 +62,8 @@ import '../../features/wealth/presentation/wealth_hub_screen.dart';
 import '../../features/relationships/relationship_answer_controller.dart';
 import '../../features/family_expansion/family_expansion_answer_controller.dart';
 import '../../features/relationships/presentation/relationship_hub_screen.dart';
+import '../../features/favourable_time/favourable_time_controller.dart';
+import '../../features/favourable_time/presentation/favourable_time_screen.dart';
 import '../../features/tarot/tarot_controller.dart';
 import '../../features/tarot/presentation/tarot_screens.dart';
 import '../../core/analytics/analytics.dart';
@@ -105,12 +108,17 @@ GoRouter createAppRouter(
   WealthAnswerController? wealthAnswers,
   RelationshipAnswerController? relationshipAnswers,
   FamilyExpansionAnswerController? familyExpansionAnswers,
+  FavourableTimeController? favourableTime,
   TarotController? tarot,
   RazorpayCareerPremiumController? razorpayPremium,
   required CareerExplanationLanguageController careerExplanationLanguage,
   required SplashLaunchGate splashLaunchGate,
   PushRuntime? pushNotifications,
   PushPermissionPrompt? pushPermissionPrompt,
+  AccountDeletionController? accountDeletion,
+  Uri? privacyPolicyUrl,
+  Uri? termsOfServiceUrl,
+  Uri? accountDeletionUrl,
 }) => GoRouter(
   initialLocation: '/splash',
   refreshListenable: Listenable.merge([
@@ -237,6 +245,15 @@ GoRouter createAppRouter(
                 familyController: familyExpansionAnswers,
               ),
       ),
+    ),
+    GoRoute(
+      path: '/favourable-time',
+      name: 'favourable-time',
+      builder: (context, state) => favourableTime == null
+          ? const Scaffold(
+              body: Center(child: Text('Favourable Time unavailable')),
+            )
+          : FavourableTimeScreen(controller: favourableTime),
     ),
     GoRoute(
       path: '/career',
@@ -445,7 +462,11 @@ GoRouter createAppRouter(
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => LoginScreen(controller: authController),
+      builder: (context, state) => LoginScreen(
+        controller: authController,
+        privacyPolicyUrl: privacyPolicyUrl,
+        termsOfServiceUrl: termsOfServiceUrl,
+      ),
     ),
     GoRoute(
       path: '/verify-otp',
@@ -503,6 +524,9 @@ GoRouter createAppRouter(
         final returnQuestion = CareerQuestionType.fromWire(
           state.uri.queryParameters['returnQuestion'],
         );
+        final returnTo = validatedPremiumReturnDestination(
+          state.uri.queryParameters['returnTo'],
+        );
         void returnToRequestedCareerAnswer() {
           if (context.canPop()) {
             // The paywall is pushed from the Career answer. Preserve that
@@ -555,6 +579,12 @@ GoRouter createAppRouter(
                 if (!context.mounted) return;
                 if (returnQuestion != null) {
                   returnToRequestedCareerAnswer();
+                } else if (returnTo != null) {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(returnTo);
+                  }
                 } else {
                   context.go('/career');
                 }
@@ -777,6 +807,10 @@ GoRouter createAppRouter(
                 profileController: profiles,
                 careerExplanationLanguage: careerExplanationLanguage,
                 pushNotifications: pushNotifications,
+                accountDeletion: accountDeletion,
+                privacyPolicyUrl: privacyPolicyUrl,
+                termsOfServiceUrl: termsOfServiceUrl,
+                accountDeletionUrl: accountDeletionUrl,
               ),
             ),
           ],
@@ -1037,4 +1071,27 @@ abstract final class _ShellNavigationColors {
   static const selected = Color(0xFF35B9AC);
   static const border = Color(0x33255C57);
   static const selectedSurface = Color(0x1F35B9AC);
+}
+
+const _premiumReturnDestinations = {
+  '/home',
+  '/career',
+  '/vehicle',
+  '/property',
+  '/wealth',
+  '/relationships',
+  '/tarot',
+};
+
+String? validatedPremiumReturnDestination(String? value) =>
+    _premiumReturnDestinations.contains(value) ? value : null;
+
+String premiumSuccessFallbackDestination({
+  CareerQuestionType? returnQuestion,
+  String? returnTo,
+}) {
+  if (returnQuestion != null) {
+    return '/career/answer/${returnQuestion.wireName}';
+  }
+  return validatedPremiumReturnDestination(returnTo) ?? '/career';
 }

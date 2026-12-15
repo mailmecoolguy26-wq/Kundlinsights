@@ -46,8 +46,8 @@ class ApiClient {
   Future<Response<T>> patch<T>(String path, {Object? data}) =>
       _request<T>(path, data: data, method: 'PATCH');
 
-  Future<Response<T>> delete<T>(String path) =>
-      _request<T>(path, method: 'DELETE');
+  Future<Response<T>> delete<T>(String path, {Object? data}) =>
+      _request<T>(path, data: data, method: 'DELETE');
 
   Future<Response<T>> _request<T>(
     String path, {

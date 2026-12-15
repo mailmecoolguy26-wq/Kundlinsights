@@ -137,6 +137,90 @@ void main() {
     family.dispose();
     scope.dispose();
   });
+
+  for (final scenario in const [
+    ('SUPPORTIVE', 'SUPPORTIVE RELATIONSHIP WINDOW'),
+    ('SUPPORTIVE_WITH_CONDITIONS', 'CONDITIONAL RELATIONSHIP WINDOW'),
+    ('BACKGROUND_ACTIVATION', 'CONTEXTUAL RELATIONSHIP ACTIVITY'),
+    ('INSUFFICIENT', 'NO CLEAR MARRIAGE WINDOW'),
+  ]) {
+    testWidgets('Relationship Hub renders ${scenario.$1} conservatively', (
+      tester,
+    ) async {
+      final scope = await _Scope.create();
+      final relationship = RelationshipAnswerController(
+        _RelationshipRepository(scenario.$1),
+        scope.profiles,
+      );
+      final family = FamilyExpansionAnswerController(
+        _FamilyRepository(),
+        scope.profiles,
+      );
+      final router = _router(
+        RelationshipHubScreen(
+          controller: relationship,
+          familyController: family,
+        ),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, find.text(scenario.$2));
+      expect(find.text(scenario.$2), findsOneWidget);
+      if (scenario.$1 == 'SUPPORTIVE_WITH_CONDITIONS') {
+        await _reveal(tester, find.textContaining('Support is conditional'));
+        expect(find.textContaining('Support is conditional'), findsOneWidget);
+      }
+      if (scenario.$1 == 'BACKGROUND_ACTIVATION' ||
+          scenario.$1 == 'INSUFFICIENT') {
+        expect(find.text('STRONGER RELATIONSHIP WINDOW'), findsNothing);
+        expect(find.text('MARRIAGE OUTLOOK'), findsNothing);
+      }
+
+      relationship.dispose();
+      family.dispose();
+      scope.dispose();
+    });
+  }
+
+  testWidgets('Relationship Hub exposes loading, error, and retry states', (
+    tester,
+  ) async {
+    final scope = await _Scope.create();
+    final repository = _RetryRelationshipRepository();
+    final relationship = RelationshipAnswerController(
+      repository,
+      scope.profiles,
+    );
+    final family = FamilyExpansionAnswerController(
+      _FamilyRepository(),
+      scope.profiles,
+    );
+    final router = _router(
+      RelationshipHubScreen(controller: relationship, familyController: family),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pump();
+
+    expect(find.text('Preparing your Relationship outlook…'), findsOneWidget);
+    repository.failFirstRequest();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('We couldn’t load your Relationship outlook right now.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(repository.calls, 2);
+    expect(find.text('Your Relationship Outlook'), findsOneWidget);
+
+    relationship.dispose();
+    family.dispose();
+    scope.dispose();
+  });
 }
 
 Future<void> _expectSections(WidgetTester tester, List<String> labels) async {
@@ -286,6 +370,8 @@ class _WealthRepository implements WealthAnswerRepository {
 }
 
 class _RelationshipRepository implements RelationshipAnswerRepository {
+  const _RelationshipRepository([this.classification]);
+  final String? classification;
   @override
   Future<RelationshipAnswer> getAnswer({
     required String birthProfileId,
@@ -300,7 +386,48 @@ class _RelationshipRepository implements RelationshipAnswerRepository {
     'practicalFocus': const [],
     'detailedAstrology': const {},
     'ruleVersion': 'v1',
+    if (classification != null)
+      'strongerWindow': {
+        ..._base('RELATIONSHIP_OUTLOOK')['strongerWindow']
+            as Map<String, dynamic>,
+        'marriageV2Classification': classification,
+      },
+    if (classification == 'SUPPORTIVE' ||
+        classification == 'SUPPORTIVE_WITH_CONDITIONS')
+      'marriageOutlook': {
+        'state': 'COMMITMENT_SUPPORTIVE',
+        'message': classification == 'SUPPORTIVE_WITH_CONDITIONS'
+            ? 'This period may offer conditional support.'
+            : 'This period is relatively supportive.',
+        'marriageV2Classification': classification,
+        'limitations': const [
+          'NO_GUARANTEED_MARRIAGE',
+          'NO_EXACT_MARRIAGE_DATE',
+          'CONDITIONAL_SUPPORT_ONLY',
+        ],
+      },
   });
+}
+
+class _RetryRelationshipRepository implements RelationshipAnswerRepository {
+  final _firstRequest = Completer<void>();
+  var calls = 0;
+
+  void failFirstRequest() => _firstRequest.complete();
+
+  @override
+  Future<RelationshipAnswer> getAnswer({
+    required String birthProfileId,
+    required RelationshipIntent intent,
+  }) async {
+    calls += 1;
+    if (calls == 1) {
+      await _firstRequest.future;
+      throw StateError('safe test failure');
+    }
+    return _RelationshipRepository('SUPPORTIVE')
+        .getAnswer(birthProfileId: birthProfileId, intent: intent);
+  }
 }
 
 class _FamilyRepository implements FamilyExpansionAnswerRepository {

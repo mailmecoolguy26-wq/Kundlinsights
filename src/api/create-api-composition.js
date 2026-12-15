@@ -44,19 +44,24 @@ const { resolveOrProvisionAppUser } = require('../security/auth');
 const { AnalyticsEventRecorder } = require('../analytics/analytics-event-recorder');
 const { CareerTimingAuthorityService } = require('../application/career-timing');
 const { CareerTimingAuthorityResolver } = require('../application/career-timing/authority-resolver');
+const { AccountDeletionService, AccountDeletionReconciliationWorker } = require('../application/account-deletion');
+const { PostgresAccountDeletionRepository } = require('../persistence/postgres/account-deletion-repository');
 
 function req(value, name) {
   if (!value) throw new TypeError(`INVALID_${name}`);
   return value;
 }
 
-function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canonicalSiderealSunSampler, placeResolver = null, openai = null, careerChat = null, careerAnswerPolicy = null, careerTimingPolicy = null, apple = null, google = null, razorpay = null, analytics = null, careerTimingAnalytics = null, idGenerator, clock, requiresEntitlement = () => true, corsAllowlist, isReady, logger, bodyLimit, transactionDiagnosticObserver } = {}) {
+function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canonicalSiderealSunSampler, placeResolver = null, openai = null, careerChat = null, careerAnswerPolicy = null, careerTimingPolicy = null, accountDeletionIdentityProvider = null, accountDeletionReconciliationPolicy = null, accountDeletionReconciliationObserver = () => {}, publicAccountDeletionHtml = null, apple = null, google = null, razorpay = null, analytics = null, careerTimingAnalytics = null, idGenerator, clock, requiresEntitlement = () => true, corsAllowlist, isReady, logger, bodyLimit, transactionDiagnosticObserver } = {}) {
   const { createApi } = require('./index');
   req(db, 'DB'); req(authVerifier, 'AUTH_VERIFIER'); req(kms, 'KMS');
   req(astronomicalEngine, 'ASTRONOMICAL_ENGINE'); req(canonicalSiderealSunSampler, 'SUN_SAMPLER');
   req(idGenerator, 'ID_GENERATOR'); req(clock, 'CLOCK');
 
   const tx = new PostgresApplicationTransactionExecutor({ db, diagnosticObserver: transactionDiagnosticObserver });
+  const accountDeletionRepository = accountDeletionIdentityProvider ? new PostgresAccountDeletionRepository({ transactionExecutor: tx, db }) : null;
+  const accountDeletionService = accountDeletionRepository ? new AccountDeletionService({ repository: accountDeletionRepository, identityProvider: accountDeletionIdentityProvider, idGenerator, clock }) : null;
+  const accountDeletionReconciliationWorker = accountDeletionRepository && accountDeletionReconciliationPolicy ? new AccountDeletionReconciliationWorker({ repository: accountDeletionRepository, identityProvider: accountDeletionIdentityProvider, workerId: accountDeletionReconciliationPolicy.workerId, clock, observer: accountDeletionReconciliationObserver, maxAttempts: accountDeletionReconciliationPolicy.maxAttempts, batchSize: accountDeletionReconciliationPolicy.batchSize, leaseMilliseconds: accountDeletionReconciliationPolicy.leaseMilliseconds, retryBaseMilliseconds: accountDeletionReconciliationPolicy.retryBaseMilliseconds }) : null;
   const cryptoCoordinator = Object.freeze({
     current: async (principal, userId) => tx.execute({
       principal, role: 'app_crypto', operation: async ({ db: client }) => {
@@ -196,6 +201,8 @@ function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canon
   const familyExpansionLifeEventCalibrationCoordinator = new LifeEventCalibrationCoordinator({ canonicalEventLoader: ({ principal, birthProfileId }) => lifeEventService.getRelevantLifeEvents({ principal, birthProfileId, categories: ['RELATIONSHIPS_FAMILY'] }), clock });
   const familyExpansionCalibrationAdapter = new FamilyExpansionCalibrationAdapter({ birthProfileService, astronomicalEngine, canonicalSiderealSunSampler });
   const familyExpansionAnswerService = new FamilyExpansionAnswerService({ birthProfileService, lifeEventService, astronomicalEngine, canonicalSiderealSunSampler, entitlementService: secureReadingService, clock, lifeEventCalibrationCoordinator: familyExpansionLifeEventCalibrationCoordinator, familyExpansionCalibrationAdapter });
+  const { FavourableTimeService } = require('../application/favourable-time');
+  const favourableTimeService = new FavourableTimeService({ birthProfileService, careerAnswerService, relationshipAnswerService, wealthAnswerService, propertyAnswerService, vehicleAnswerService, familyExpansionAnswerService, clock });
   const taraOrchestrator = new TaraOrchestrator({ careerCapability: new TaraCareerCapability({ careerAnswerService }), transitCapability: new TaraTransitCapability({ transitSnapshotService, clock }), propertyCapability: new TaraPropertyCapability({ propertyAnswerService }), vehicleCapability: new TaraVehicleCapability({ vehicleAnswerService }) });
   const { TaraConversationService } = require('../application/tara-conversations/tara-conversation-service');
   const taraConversationService = new TaraConversationService({ authUserResolver: userResolver, birthProfileService, transactionExecutor: tx, taraOrchestrator, careerEntitlementResolver: secureReadingService, idGenerator, clock });
@@ -234,9 +241,9 @@ function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canon
   const razorpayPaymentService = razorpay ? new RazorpayPaymentService({ authUserResolver: userResolver, birthProfileRepository: repositories().birthProfiles, providerOrders: repositories().providerPaymentOrders, razorpayClient: razorpay.apiClient || new RazorpayApiClient({ keyId: razorpay.keyId, keySecret: razorpay.keySecret }), productCatalog: createCareerPremiumRazorpayProductCatalog(razorpay.products), purchaseService, unitOfWork: paymentUnitOfWork, idGenerator, clock, keyId: razorpay.keyId, keySecret: razorpay.keySecret, webhookSecret: razorpay.webhookSecret, environment: razorpay.environment }) : null;
   const { PlaceResolutionService } = require('./place-resolution-service');
   const placeResolutionService = placeResolver ? new PlaceResolutionService({ birthPlaceResolver: placeResolver }) : null;
-  const api = createApi({ authVerifier, userResolver: { resolve: userResolver }, birthProfileService, careerEventService, lifeEventService, careerEventAstrologyService, natalSummaryService, divisionalChartService, vimshottariService, transitSnapshotService, ashtakavargaService, secureReadingService, tarotService, careerAnswerService, careerDecisionService, propertyAnswerService, vehicleAnswerService, wealthAnswerService, relationshipAnswerService, familyExpansionAnswerService, careerChatOrchestrator, taraConversationService, purchaseService, razorpayPaymentService, appleNotificationService, googleRtdnService, notificationSelfService, placeResolutionService, requestIdGenerator: idGenerator, corsAllowlist, isReady, logger, bodyLimit });
+  const api = createApi({ authVerifier, userResolver: { resolve: userResolver }, birthProfileService, careerEventService, lifeEventService, careerEventAstrologyService, natalSummaryService, divisionalChartService, vimshottariService, transitSnapshotService, ashtakavargaService, secureReadingService, tarotService, careerAnswerService, careerDecisionService, propertyAnswerService, vehicleAnswerService, wealthAnswerService, relationshipAnswerService, familyExpansionAnswerService, favourableTimeService, careerChatOrchestrator, taraConversationService, purchaseService, razorpayPaymentService, appleNotificationService, googleRtdnService, notificationSelfService, accountDeletionService, publicAccountDeletionHtml, placeResolutionService, requestIdGenerator: idGenerator, corsAllowlist, isReady, logger, bodyLimit });
   api.apiRuntime = { astronomicalEngine, canonicalSiderealSunSampler };
-  return Object.freeze({ api, services: Object.freeze({ birthProfileService, careerEventService, lifeEventService, careerEventAstrologyService, natalSummaryService, divisionalChartService, vimshottariService, transitSnapshotService, secureReadingService, tarotService, careerAnswerService, careerDecisionService, careerTimingAuthorityService, careerTimingAuthorityResolver, propertyAnswerService, vehicleAnswerService, wealthAnswerService, relationshipAnswerService, familyExpansionAnswerService, userResolver, transactionExecutor: tx }) });
+  return Object.freeze({ api, services: Object.freeze({ accountDeletionService, accountDeletionReconciliationWorker, birthProfileService, careerEventService, lifeEventService, careerEventAstrologyService, natalSummaryService, divisionalChartService, vimshottariService, transitSnapshotService, secureReadingService, tarotService, careerAnswerService, careerDecisionService, careerTimingAuthorityService, careerTimingAuthorityResolver, propertyAnswerService, vehicleAnswerService, wealthAnswerService, relationshipAnswerService, familyExpansionAnswerService, favourableTimeService, userResolver, transactionExecutor: tx }) });
 }
 
 module.exports = { createApiComposition };

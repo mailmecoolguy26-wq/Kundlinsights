@@ -7,7 +7,7 @@ import '../domain/relationship_answer.dart';
 import '../relationship_answer_controller.dart';
 import '../../family_expansion/family_expansion_answer_controller.dart';
 
-/// Presentation-only projection of the server-owned Relationship & Marriage V1
+/// Presentation-only projection of the server-owned Relationship & Marriage
 /// response. It never derives relationship states, dates, or marriage claims.
 class RelationshipHubScreen extends StatefulWidget {
   const RelationshipHubScreen({
@@ -55,17 +55,25 @@ class _RelationshipHubScreenState extends State<RelationshipHubScreen> {
           action: 'Retry',
           onAction: () => widget.controller.load(force: true),
         ),
+        RelationshipAnswerLoadState.noProfile => _Message(
+          message:
+              'Select or add a birth profile to view Relationship insights.',
+          action: 'View Profiles',
+          onAction: () => context.push('/profiles'),
+        ),
         RelationshipAnswerLoadState.loaded
             when widget.controller.answer!.premiumRequired =>
           _Message(
             message: 'Unlock personalized insights for this birth profile.',
             action: 'Unlock TaraVerse Premium',
-            onAction: () => context.push('/premium'),
+            onAction: () => context.push('/premium?returnTo=%2Frelationships'),
           ),
         RelationshipAnswerLoadState.loaded => _Result(
           answer: widget.controller.answer!,
           familyController: widget.familyController,
           detailsOpen: _detailsOpen,
+          refreshFailed: widget.controller.error != null,
+          onRetry: () => widget.controller.load(force: true),
           onToggleDetails: () => setState(() => _detailsOpen = !_detailsOpen),
         ),
       },
@@ -129,21 +137,53 @@ class _Result extends StatelessWidget {
     required this.familyController,
     required this.detailsOpen,
     required this.onToggleDetails,
+    required this.refreshFailed,
+    required this.onRetry,
   });
 
   final RelationshipAnswer answer;
   final FamilyExpansionAnswerController familyController;
   final bool detailsOpen;
   final VoidCallback onToggleDetails;
+  final bool refreshFailed;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final window = answer.strongerWindow;
+    final outlook = answer.marriageOutlook;
+    final classification = window?.marriageV2Classification;
+    final eligibleWindow =
+        classification == null ||
+        classification == 'SUPPORTIVE' ||
+        classification == 'SUPPORTIVE_WITH_CONDITIONS';
+    final showOutlook =
+        outlook != null &&
+        eligibleWindow &&
+        (outlook.marriageV2Classification == null ||
+            outlook.marriageV2Classification == 'SUPPORTIVE' ||
+            outlook.marriageV2Classification == 'SUPPORTIVE_WITH_CONDITIONS');
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
       children: [
         const Text('Your Relationship Outlook', style: _RelationshipText.title),
         const SizedBox(height: 16),
+        if (refreshFailed) ...[
+          _Card(
+            children: [
+              const Text(
+                'Showing your saved Relationship outlook. Refresh was unsuccessful.',
+                style: _RelationshipText.subtle,
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Retry refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         _Card(
           children: [
             const _Heading('CURRENT RELATIONSHIP OUTLOOK'),
@@ -156,7 +196,7 @@ class _Result extends StatelessWidget {
                 answer.strongerWindow != null) ...[
               const SizedBox(height: 8),
               const Text(
-                'Some supporting chart signals are present, but the current primary Dasha and timing evidence does not meet the level needed for a clear overall outlook. The window below is contextual, not a prediction of conception or pregnancy.',
+                'Some relationship indicators are present, but the current evidence does not support a clear marriage-timing conclusion. Any contextual activity shown below is not a marriage prediction.',
                 style: _RelationshipText.subtle,
               ),
             ],
@@ -175,11 +215,16 @@ class _Result extends StatelessWidget {
           'Relationship Timeline',
           subtitle: 'Your current or next calculated relationship period.',
         ),
-        if (window != null) ...[
+        if (window != null && eligibleWindow) ...[
           const SizedBox(height: 12),
           _Card(
             children: [
-              const _Heading('STRONGER RELATIONSHIP WINDOW'),
+              _Heading(switch (classification) {
+                'SUPPORTIVE' => 'SUPPORTIVE RELATIONSHIP WINDOW',
+                'SUPPORTIVE_WITH_CONDITIONS' =>
+                  'CONDITIONAL RELATIONSHIP WINDOW',
+                _ => 'STRONGER RELATIONSHIP WINDOW',
+              }),
               Text(
                 '${formatCustomerLocalDate(window.start)} – ${formatCustomerLocalDate(window.end)}',
                 style: _RelationshipText.cardTitle,
@@ -194,7 +239,31 @@ class _Result extends StatelessWidget {
             ],
           ),
         ],
-        if (answer.marriageOutlook case final outlook?) ...[
+        if (window != null && classification == 'BACKGROUND_ACTIVATION') ...[
+          const SizedBox(height: 12),
+          _Card(
+            children: [
+              const _Heading('CONTEXTUAL RELATIONSHIP ACTIVITY'),
+              const Text(
+                'Relationship-related activity is present, but it does not meet the level required for a supportive marriage-timing window.',
+                style: _RelationshipText.body,
+              ),
+            ],
+          ),
+        ],
+        if (window == null || classification == 'INSUFFICIENT') ...[
+          const SizedBox(height: 12),
+          _Card(
+            children: [
+              const _Heading('NO CLEAR MARRIAGE WINDOW'),
+              const Text(
+                'The available evidence does not currently support a clear marriage-timing window.',
+                style: _RelationshipText.body,
+              ),
+            ],
+          ),
+        ],
+        if (showOutlook) ...[
           const SizedBox(height: 12),
           _Card(
             children: [
@@ -207,6 +276,7 @@ class _Result extends StatelessWidget {
                   style: _RelationshipText.subtle,
                 ),
               ],
+              ..._customerLimitations(outlook.limitations),
             ],
           ),
         ],
@@ -319,6 +389,25 @@ class _Result extends StatelessWidget {
       : value.toString();
 }
 
+List<Widget> _customerLimitations(List<String> limitations) {
+  const copy = {
+    'NO_GUARANTEED_MARRIAGE': 'This does not guarantee marriage or commitment.',
+    'NO_EXACT_MARRIAGE_DATE':
+        'This is a support period, not an exact marriage date.',
+    'CONDITIONAL_SUPPORT_ONLY': 'Support is conditional; practical compatibility and circumstances remain important.',
+  };
+  return limitations
+      .map((value) => copy[value])
+      .whereType<String>()
+      .map(
+        (value) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(value, style: _RelationshipText.subtle),
+        ),
+      )
+      .toList(growable: false);
+}
+
 class _FamilyExpansionSection extends StatefulWidget {
   const _FamilyExpansionSection({required this.controller});
   final FamilyExpansionAnswerController controller;
@@ -371,7 +460,7 @@ class _FamilyExpansionSectionState extends State<_FamilyExpansionSection> {
           ),
           const SizedBox(height: 10),
           FilledButton(
-            onPressed: () => context.push('/premium'),
+            onPressed: () => context.push('/premium?returnTo=%2Frelationships'),
             child: const Text('Unlock TaraVerse Premium'),
           ),
         ],

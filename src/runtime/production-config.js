@@ -66,11 +66,12 @@ function loadProductionConfig(env = process.env) {
       connectionTimeoutMillis: integer(env.DB_CONNECTION_TIMEOUT_MS, 5000, 100, 60000),
       idleTimeoutMillis: integer(env.DB_IDLE_TIMEOUT_MS, 30000, 1000, 300000),
     }),
-    auth: Object.freeze({ issuer, jwksUri, audience: env.SUPABASE_AUTH_AUDIENCE, allowedAlgorithms: algorithms(env.SUPABASE_AUTH_ALLOWED_ALGORITHMS) }), apple: apple(env),
+    auth: Object.freeze({ issuer, jwksUri, audience: env.SUPABASE_AUTH_AUDIENCE, allowedAlgorithms: algorithms(env.SUPABASE_AUTH_ALLOWED_ALGORITHMS), adminBaseUrl: new URL('/auth/v1', issuer).toString(), publicBaseUrl: new URL('/', issuer).toString(), anonKey: text(env.SUPABASE_ANON_KEY) ? env.SUPABASE_ANON_KEY : invalid('SUPABASE_ANON_KEY is required'), serviceRoleKey: text(env.SUPABASE_SERVICE_ROLE_KEY) ? env.SUPABASE_SERVICE_ROLE_KEY : invalid('SUPABASE_SERVICE_ROLE_KEY is required') }), apple: apple(env),
     aws: (() => { const kmsKeyArn = awsArn(env.KUNDLINSIGHTS_KMS_KEY_ARN); return Object.freeze({ region: awsRegion(env.AWS_REGION), kmsKeyArn, historicalKmsKeyArns: historicalArns(env.KUNDLINSIGHTS_HISTORICAL_KMS_KEY_ARNS, kmsKeyArn) }); })(),
     google: Object.freeze({ mapsApiKey: text(env.GOOGLE_MAPS_API_KEY) ? env.GOOGLE_MAPS_API_KEY : invalid(), timeoutMilliseconds: integer(env.GOOGLE_GEOCODING_TIMEOUT_MS, 5000, 100, 15000), play: googlePlay(env) }), razorpay: razorpay(env),
     openai, careerChat: careerChat(env, openai),
     timezoneRuntime: Object.freeze({ manifestPath: text(env.TIMEZONE_RUNTIME_MANIFEST_PATH) ? env.TIMEZONE_RUNTIME_MANIFEST_PATH : invalid(), binaryPath: text(env.TIMEZONE_RUNTIME_BINARY_PATH) ? env.TIMEZONE_RUNTIME_BINARY_PATH : invalid() }), astronomy: astronomy(env), careerAnswers: careerAnswers(env), careerTiming: careerTiming(env),
+    accountDeletionReconciliation: Object.freeze({ intervalMilliseconds: integer(env.ACCOUNT_DELETION_RECONCILIATION_INTERVAL_MS, 60000, 10000, 3600000), leaseMilliseconds: integer(env.ACCOUNT_DELETION_RECONCILIATION_LEASE_MS, 30000, 5000, 300000), retryBaseMilliseconds: integer(env.ACCOUNT_DELETION_RECONCILIATION_RETRY_MS, 60000, 1000, 3600000), maxAttempts: integer(env.ACCOUNT_DELETION_RECONCILIATION_MAX_ATTEMPTS, 5, 1, 20), batchSize: integer(env.ACCOUNT_DELETION_RECONCILIATION_BATCH_SIZE, 10, 1, 100) }),
     corsOrigins: origins(env.CORS_ALLOWED_ORIGINS), bodyLimitBytes: integer(env.REQUEST_BODY_LIMIT_BYTES, 16384, 1024, 16384), shutdownTimeoutMilliseconds: integer(env.SHUTDOWN_TIMEOUT_MS, 30000, 1000, 120000), logLevel: env.LOG_LEVEL === undefined ? 'info' : ['fatal', 'error', 'warn', 'info'].includes(env.LOG_LEVEL) ? env.LOG_LEVEL : invalid(),
   });
 }

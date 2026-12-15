@@ -17,6 +17,9 @@ import '../features/auth/auth_controller.dart';
 import '../features/auth/data/auth_api_token_source.dart';
 import '../features/auth/data/supabase_auth_repository.dart';
 import '../features/auth/domain/auth_repository.dart';
+import '../features/account/account_deletion_controller.dart';
+import '../features/account/data/account_deletion_api_repository.dart';
+import '../features/account/domain/account_deletion_repository.dart';
 import '../features/profiles/data/birth_profile_api_repository.dart';
 import '../features/profiles/domain/birth_profile_repository.dart';
 import '../features/profiles/profile_controller.dart';
@@ -79,6 +82,9 @@ import '../features/relationships/relationship_answer_controller.dart';
 import '../features/family_expansion/family_expansion_answer_api_repository.dart';
 import '../features/family_expansion/family_expansion_answer_repository.dart';
 import '../features/family_expansion/family_expansion_answer_controller.dart';
+import '../features/favourable_time/data/favourable_time_api_repository.dart';
+import '../features/favourable_time/domain/favourable_time_repository.dart';
+import '../features/favourable_time/favourable_time_controller.dart';
 import '../features/tarot/data/tarot_api_repository.dart';
 import '../features/tarot/domain/tarot_repository.dart';
 import '../features/tarot/tarot_controller.dart';
@@ -115,7 +121,9 @@ Future<void> bootstrap() async {
   final WealthAnswerRepository wealthAnswerRepository;
   final RelationshipAnswerRepository relationshipAnswerRepository;
   final FamilyExpansionAnswerRepository familyExpansionAnswerRepository;
+  final FavourableTimeRepository favourableTimeRepository;
   final TarotRepository tarotRepository;
+  final AccountDeletionRepository accountDeletionRepository;
   FirebasePushNotificationService? pushNotifications;
   final storePurchaseService = AppleStorePurchaseService(
     client: InAppPurchaseStorePurchaseClient(InAppPurchase.instance),
@@ -173,7 +181,9 @@ Future<void> bootstrap() async {
         const UnavailableRelationshipAnswerRepository();
     familyExpansionAnswerRepository =
         const UnavailableFamilyExpansionAnswerRepository();
+    favourableTimeRepository = const UnavailableFavourableTimeRepository();
     tarotRepository = const UnavailableTarotRepository();
+    accountDeletionRepository = const UnavailableAccountDeletionRepository();
   } else {
     await Supabase.initialize(
       url: config.supabaseUrl,
@@ -205,7 +215,9 @@ Future<void> bootstrap() async {
     familyExpansionAnswerRepository = FamilyExpansionAnswerApiRepository(
       apiClient,
     );
+    favourableTimeRepository = FavourableTimeApiRepository(apiClient);
     tarotRepository = TarotApiRepository(apiClient);
+    accountDeletionRepository = AccountDeletionApiRepository(apiClient);
     careerAnswerRepository = DevelopmentFlags.careerPremiumUiPreviewEnabled
         ? DebugJobFavourabilityPreviewRepository(answerApiRepository)
         : answerApiRepository;
@@ -306,7 +318,13 @@ Future<void> bootstrap() async {
         familyExpansionAnswerRepositoryProvider.overrideWithValue(
           familyExpansionAnswerRepository,
         ),
+        favourableTimeRepositoryProvider.overrideWithValue(
+          favourableTimeRepository,
+        ),
         tarotRepositoryProvider.overrideWithValue(tarotRepository),
+        accountDeletionRepositoryProvider.overrideWithValue(
+          accountDeletionRepository,
+        ),
       ],
       child: KundlInsightsApp(
         authController: controller,
@@ -321,6 +339,9 @@ Future<void> bootstrap() async {
                 defaultTargetPlatform == TargetPlatform.android
             ? RazorpayPurchaseService()
             : null,
+        privacyPolicyUrl: config?.privacyPolicyUrl,
+        termsOfServiceUrl: config?.termsOfServiceUrl,
+        accountDeletionUrl: config?.accountDeletionUrl,
       ),
     ),
   );

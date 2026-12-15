@@ -375,14 +375,22 @@ class _LifeAreaCards extends StatelessWidget {
           onTap: () => context.push('/career'),
         ),
         const SizedBox(height: 10),
-_LifeAreaCard(
-  key: const ValueKey('home-life-area-property'),
-  icon: Icons.home_work_outlined,
-  title: 'Property & Assets',
-  subtitle: 'Property timing and asset-related insights.',
-  onTap: () => context.push(destination('/property')),
-),
-const SizedBox(height: 10),
+        _LifeAreaCard(
+          key: const ValueKey('home-life-area-favourable-time'),
+          icon: Icons.timeline_outlined,
+          title: 'Favourable Time',
+          subtitle: 'Active and upcoming periods across your life areas.',
+          onTap: () => context.push(destination('/favourable-time')),
+        ),
+        const SizedBox(height: 10),
+        _LifeAreaCard(
+          key: const ValueKey('home-life-area-property'),
+          icon: Icons.home_work_outlined,
+          title: 'Property & Assets',
+          subtitle: 'Property timing and asset-related insights.',
+          onTap: () => context.push(destination('/property')),
+        ),
+        const SizedBox(height: 10),
 
         _LifeAreaCard(
           key: const ValueKey('home-life-area-vehicle'),
@@ -560,7 +568,10 @@ class _CareerPremiumCard extends StatelessWidget {
             TextButton(
               key: const ValueKey('home-career-premium-cta'),
               onPressed: () => context.push('/premium'),
-              child: Text('VIEW / UNLOCK', style: _labelStyle(color: _HomeColors.gold, fontSize: 9)),
+              child: Text(
+                'VIEW / UNLOCK',
+                style: _labelStyle(color: _HomeColors.gold, fontSize: 9),
+              ),
             ),
           if (active)
             Text(
