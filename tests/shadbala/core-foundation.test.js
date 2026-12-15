@@ -57,6 +57,17 @@ test('adapts native Swiss Ascendant/MC axes only when the binding exposes both',
   assert.equal(missing.availability, 'unavailable');
 });
 
+test('requires provenance-bearing temporal evidence and handles day/night Tribhaga boundaries', () => {
+  const base = { previousSunriseUtc: '2020-01-01T06:00:00.000Z', previousSunsetUtc: '2020-01-01T18:00:00.000Z', nextSunriseUtc: '2020-01-02T06:00:00.000Z', nextSunsetUtc: '2020-01-02T18:00:00.000Z', apparentLocalSolarTimeMinutes: 360, observer: { latitude: 0, longitude: 0, coordinateReference: 'WGS84' }, timezoneProvenance: 'UTC', calendarProvenance: 'gregorian', provenance: { provider: 'synthetic', solarEventConvention: 'synthetic-geometric' } };
+  assert.equal(shadbala.validateTemporalEvidence({}).availability, 'unavailable');
+  assert.equal(shadbala.calculateTribhagaBala('Mercury', { ...base, birthInstantUtc: '2020-01-01T06:00:00.000Z' }).rawVirupas, 60);
+  assert.equal(shadbala.calculateTribhagaBala('Sun', { ...base, birthInstantUtc: '2020-01-01T10:00:00.000Z' }).rawVirupas, 60);
+  assert.equal(shadbala.calculateTribhagaBala('Saturn', { ...base, birthInstantUtc: '2020-01-01T14:00:00.000Z' }).rawVirupas, 60);
+  assert.equal(shadbala.calculateTribhagaBala('Moon', { ...base, birthInstantUtc: '2020-01-01T18:00:00.000Z' }).rawVirupas, 60);
+  assert.equal(shadbala.calculateTribhagaBala('Jupiter', { ...base, birthInstantUtc: '2020-01-01T23:00:00.000Z' }).rawVirupas, 60);
+  assert.equal(shadbala.calculateNatonnataBala().availability, 'unavailable');
+});
+
 test('requires explicit provenance-bearing classifications to aggregate Saptavargaja and all five compatible components for Sthana', () => {
   const evidence = shadbala.REQUIRED_VARGAS.map((vargaId) => ({ vargaId, dignityStatus: 'friend', rulesetId: shadbala.SHADBALA_SANTHANAM_ENGINEERING_RULESET_ID, provenance: { fixture: 'synthetic' } }));
   const saptavargaja = shadbala.calculateSaptavargajaBala(evidence);
