@@ -19,6 +19,59 @@ import 'package:kundlinsights_mobile/core/analytics/analytics.dart';
 const _productId = 'com.kundlinsights.career.premium.annual';
 
 void main() {
+  testWidgets(
+    'renders an embedded locked paywall in an iPhone-sized ListView without layout exceptions',
+    (tester) async {
+      tester.view.physicalSize = const Size(1110, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = _controller();
+      await controller.load();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                CareerPremiumPaywall(
+                  embedded: true,
+                  productController: controller,
+                  hasAccess: false,
+                  onSubscribePressed: () {},
+                  onContinuePressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Choose your plan'), findsOneWidget);
+      expect(find.byType(Scaffold), findsOneWidget);
+      controller.dispose();
+    },
+  );
+
+  testWidgets('keeps the standalone locked paywall scaffolded and scrollable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1110, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _controller();
+    await controller.load();
+
+    await tester.pumpWidget(MaterialApp(home: _lockedPaywall(controller)));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    controller.dispose();
+  });
+
   testWidgets('emits one privacy-safe paywall view per visible instance', (
     tester,
   ) async {

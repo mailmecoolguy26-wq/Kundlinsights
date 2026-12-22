@@ -9,6 +9,9 @@ import 'package:kundlinsights_mobile/features/profiles/domain/birth_profile.dart
 import 'package:kundlinsights_mobile/features/profiles/domain/birth_profile_repository.dart';
 import 'package:kundlinsights_mobile/features/profiles/profile_controller.dart';
 import 'package:kundlinsights_mobile/features/payments/career_premium_purchase_controller.dart';
+import 'package:kundlinsights_mobile/features/payments/career_premium_product_controller.dart';
+import 'package:kundlinsights_mobile/features/payments/data/career_premium_product_loader.dart';
+import 'package:kundlinsights_mobile/features/payments/domain/career_premium_product.dart';
 import 'package:kundlinsights_mobile/features/payments/data/payment_api_client.dart';
 import 'package:kundlinsights_mobile/features/payments/data/razorpay_purchase_service.dart';
 import 'package:kundlinsights_mobile/features/payments/razorpay_career_premium_controller.dart';
@@ -69,6 +72,31 @@ void main() {
     );
     _expectNoPaymentUi();
   });
+
+  testWidgets(
+    'renders the locked Readings paywall at iPhone dimensions without layout exceptions',
+    (tester) async {
+      tester.view.physicalSize = const Size(1110, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final premiumProduct = CareerPremiumProductController(
+        const _AvailablePremiumProductLoader(),
+      );
+      await premiumProduct.load();
+      final harness = await _pumpReadingCenter(
+        tester,
+        eligible: false,
+        premiumProduct: premiumProduct,
+      );
+      addTearDown(harness.dispose);
+      addTearDown(premiumProduct.dispose);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Choose your plan'), findsOneWidget);
+      expect(find.byType(Scaffold), findsOneWidget);
+    },
+  );
 
   testWidgets('keeps generation visible while entitlement is checking', (
     tester,
@@ -262,6 +290,7 @@ Future<_Harness> _pumpReadingCenter(
   List<ReadingSummary> history = const [],
   List<BirthProfile>? profiles,
   RazorpayCareerPremiumController? razorpay,
+  CareerPremiumProductController? premiumProduct,
 }) async {
   final auth = AuthController(_Auth());
   await auth.restore();
@@ -292,6 +321,7 @@ Future<_Harness> _pumpReadingCenter(
       home: ReadingsScreen(
         controller: readings,
         generation: generation,
+        premiumProduct: premiumProduct,
         razorpayPremium: razorpay,
       ),
     ),
@@ -372,6 +402,25 @@ class _GenerationRepository implements CareerReadingGenerationRepository {
         ? create.future
         : Future<CreatedCareerReading>.error(UnimplementedError());
   }
+}
+
+class _AvailablePremiumProductLoader implements CareerPremiumProductLoader {
+  const _AvailablePremiumProductLoader();
+
+  @override
+  Future<CareerPremiumProductLoadResult> loadCareerPremiumProduct({
+    String? purchaseMode,
+  }) async => CareerPremiumProductLoadResult.available(
+    const CareerPremiumProduct(
+      logicalSku: 'career_premium_6_month',
+      storeProductId: 'com.taraverse.career.premium.6month',
+      title: 'Career Premium',
+      description: '',
+      localizedPrice: r'$3.99',
+      rawPrice: 3.99,
+      currencyCode: 'USD',
+    ),
+  );
 }
 
 class _Readings implements ReadingRepository {

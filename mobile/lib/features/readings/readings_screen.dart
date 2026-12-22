@@ -555,6 +555,7 @@ class _GenerationCard extends StatelessWidget {
     if (generation.eligibilityState == CareerEligibilityState.ineligible) {
       if (premiumProduct != null) {
         return CareerPremiumPaywall(
+          embedded: true,
           productController: premiumProduct!,
           hasAccess: false,
           entitlementMode: generation.eligibilityMode,

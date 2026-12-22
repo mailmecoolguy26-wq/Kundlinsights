@@ -32,6 +32,7 @@ class CareerPremiumPaywall extends StatefulWidget {
     this.onRazorpayRecover,
     this.onRazorpayReset,
     this.dedicatedRazorpaySurface = false,
+    this.embedded = false,
     this.activeProfileLabel,
     this.razorpayProfileId,
     this.generationController,
@@ -57,6 +58,10 @@ class CareerPremiumPaywall extends StatefulWidget {
   final VoidCallback? onRazorpayRecover;
   final VoidCallback? onRazorpayReset;
   final bool dedicatedRazorpaySurface;
+
+  /// True when the paywall is rendered as content inside another scroll view.
+  /// Embedded callers own scrolling and must not receive a full-page Scaffold.
+  final bool embedded;
   final String? activeProfileLabel;
   final String? razorpayProfileId;
   final CareerReadingGenerationController? generationController;
@@ -278,140 +283,148 @@ class _CareerPremiumPaywallState extends State<CareerPremiumPaywall> {
         ),
       );
     }
+    final content = ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.productController,
+        if (widget.purchaseController != null) widget.purchaseController!,
+        if (widget.razorpayController != null) widget.razorpayController!,
+      ]),
+      builder: (context, child) {
+        final body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'TaraVerse Premium',
+              style: TextStyle(
+                color: Color(0xFFF7F4EC),
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Unlock deeper Career insights, timing and guidance.',
+              style: TextStyle(color: Color(0xFFA8B7B4), fontSize: 16),
+            ),
+            if (widget.activeProfileLabel != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'TaraVerse Premium for ${widget.activeProfileLabel}',
+                style: const TextStyle(
+                  color: Color(0xFF63D7CF),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Unlock all personalized insights for this profile.\nCareer, Property, Vehicle and other supported personalized insights.',
+                style: TextStyle(color: Color(0xFFA8B7B4)),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+            const _Benefits(),
+            const SizedBox(height: AppSpacing.lg),
+            const Text(
+              'Choose your plan',
+              style: TextStyle(
+                color: Color(0xFFF7F4EC),
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _ProductAction(
+              controller: widget.productController,
+              onSubscribePressed: widget.onSubscribePressed,
+              onPlanSelected: widget.onPlanSelected,
+              selectedStoreProductId: _selectedStoreProductId,
+              onPlanChanged: (product) => setState(
+                () => _selectedStoreProductId = product.storeProductId,
+              ),
+              onContinuePressed: widget.onContinuePressed,
+              onBackHomePressed: widget.onBackHomePressed,
+              purchaseController: widget.purchaseController,
+              razorpayController: widget.razorpayController,
+              onRazorpayStart: widget.onRazorpayStart,
+              onRazorpayStartForPlan: widget.onRazorpayStartForPlan,
+              razorpayState: widget.razorpayState,
+              onRazorpayRecover: widget.onRazorpayRecover,
+              razorpayCanRetry:
+                  widget.razorpayProfileId != null &&
+                  widget.razorpayController != null &&
+                  widget.razorpayController!.canRetryFor(
+                    widget.razorpayProfileId!,
+                  ),
+              razorpayLogicalSku:
+                  widget.razorpayProfileId == null ||
+                      widget.razorpayController == null
+                  ? null
+                  : widget.razorpayController!.logicalSkuFor(
+                      widget.razorpayProfileId!,
+                    ),
+              razorpayAmountMinor:
+                  widget.razorpayProfileId == null ||
+                      widget.razorpayController == null
+                  ? null
+                  : widget.razorpayController!.amountMinorFor(
+                      widget.razorpayProfileId!,
+                    ),
+              razorpayBaseAmountMinor:
+                  widget.razorpayProfileId == null ||
+                      widget.razorpayController == null
+                  ? null
+                  : widget.razorpayController!.baseAmountMinorFor(
+                      widget.razorpayProfileId!,
+                    ),
+              razorpayGstAmountMinor:
+                  widget.razorpayProfileId == null ||
+                      widget.razorpayController == null
+                  ? null
+                  : widget.razorpayController!.gstAmountMinorFor(
+                      widget.razorpayProfileId!,
+                    ),
+              razorpayGstRateBasisPoints:
+                  widget.razorpayProfileId == null ||
+                      widget.razorpayController == null
+                  ? null
+                  : widget.razorpayController!.gstRateBasisPointsFor(
+                      widget.razorpayProfileId!,
+                    ),
+              isAddOnPurchase: isAddOnPurchase,
+            ),
+            if (widget.purchaseController != null && !usesRazorpay)
+              TextButton(
+                onPressed: _restoreEnabled(widget.purchaseController!)
+                    ? widget.purchaseController!.restorePurchases
+                    : null,
+                child: const Text('Restore Purchases'),
+              ),
+            if (!usesRazorpay) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                isAddOnPurchase
+                    ? 'One-time purchase for this birth profile. Access does not renew automatically.'
+                    : 'Subscription renews automatically unless canceled in Apple account settings.',
+                style: TextStyle(color: Color(0xFFA8B7B4), fontSize: 12),
+              ),
+            ],
+          ],
+        );
+        return widget.embedded
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+                child: body,
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+                child: body,
+              );
+      },
+    );
+    if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: const Color(0xFF061A1A),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            widget.productController,
-            if (widget.purchaseController != null) widget.purchaseController!,
-            if (widget.razorpayController != null) widget.razorpayController!,
-          ]),
-          builder: (context, child) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'TaraVerse Premium',
-                  style: TextStyle(
-                    color: Color(0xFFF7F4EC),
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  'Unlock deeper Career insights, timing and guidance.',
-                  style: TextStyle(color: Color(0xFFA8B7B4), fontSize: 16),
-                ),
-                if (widget.activeProfileLabel != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'TaraVerse Premium for ${widget.activeProfileLabel}',
-                    style: const TextStyle(
-                      color: Color(0xFF63D7CF),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Unlock all personalized insights for this profile.\nCareer, Property, Vehicle and other supported personalized insights.',
-                    style: TextStyle(color: Color(0xFFA8B7B4)),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                const _Benefits(),
-                const SizedBox(height: AppSpacing.lg),
-                const Text(
-                  'Choose your plan',
-                  style: TextStyle(
-                    color: Color(0xFFF7F4EC),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _ProductAction(
-                  controller: widget.productController,
-                  onSubscribePressed: widget.onSubscribePressed,
-                  onPlanSelected: widget.onPlanSelected,
-                  selectedStoreProductId: _selectedStoreProductId,
-                  onPlanChanged: (product) => setState(
-                    () => _selectedStoreProductId = product.storeProductId,
-                  ),
-                  onContinuePressed: widget.onContinuePressed,
-                  onBackHomePressed: widget.onBackHomePressed,
-                  purchaseController: widget.purchaseController,
-                  razorpayController: widget.razorpayController,
-                  onRazorpayStart: widget.onRazorpayStart,
-                  onRazorpayStartForPlan: widget.onRazorpayStartForPlan,
-                  razorpayState: widget.razorpayState,
-                  onRazorpayRecover: widget.onRazorpayRecover,
-                  razorpayCanRetry:
-                      widget.razorpayProfileId != null &&
-                      widget.razorpayController != null &&
-                      widget.razorpayController!.canRetryFor(
-                        widget.razorpayProfileId!,
-                      ),
-                  razorpayLogicalSku:
-                      widget.razorpayProfileId == null ||
-                          widget.razorpayController == null
-                      ? null
-                      : widget.razorpayController!.logicalSkuFor(
-                          widget.razorpayProfileId!,
-                        ),
-                  razorpayAmountMinor:
-                      widget.razorpayProfileId == null ||
-                          widget.razorpayController == null
-                      ? null
-                      : widget.razorpayController!.amountMinorFor(
-                          widget.razorpayProfileId!,
-                        ),
-                  razorpayBaseAmountMinor:
-                      widget.razorpayProfileId == null ||
-                          widget.razorpayController == null
-                      ? null
-                      : widget.razorpayController!.baseAmountMinorFor(
-                          widget.razorpayProfileId!,
-                        ),
-                  razorpayGstAmountMinor:
-                      widget.razorpayProfileId == null ||
-                          widget.razorpayController == null
-                      ? null
-                      : widget.razorpayController!.gstAmountMinorFor(
-                          widget.razorpayProfileId!,
-                        ),
-                  razorpayGstRateBasisPoints:
-                      widget.razorpayProfileId == null ||
-                          widget.razorpayController == null
-                      ? null
-                      : widget.razorpayController!.gstRateBasisPointsFor(
-                          widget.razorpayProfileId!,
-                        ),
-                  isAddOnPurchase: isAddOnPurchase,
-                ),
-                if (widget.purchaseController != null && !usesRazorpay)
-                  TextButton(
-                    onPressed: _restoreEnabled(widget.purchaseController!)
-                        ? widget.purchaseController!.restorePurchases
-                        : null,
-                    child: const Text('Restore Purchases'),
-                  ),
-                if (!usesRazorpay) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    isAddOnPurchase
-                        ? 'One-time purchase for this birth profile. Access does not renew automatically.'
-                        : 'Subscription renews automatically unless canceled in Apple account settings.',
-                    style: TextStyle(color: Color(0xFFA8B7B4), fontSize: 12),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+      body: SafeArea(child: content),
     );
   }
 }
