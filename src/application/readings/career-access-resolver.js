@@ -9,6 +9,7 @@ function usableSubscription(item, userId, birthProfileId, at) {
   return item.status === 'GRACE_PERIOD' && (!item.graceUntil || instant < Date.parse(item.graceUntil));
 }
 class CareerAccessResolver {
+  constructor({ betaPremiumGrants = [] } = {}) { this.betaPremiumGrants = betaPremiumGrants; }
   async purchaseModeForProfile({ repositories, userId, birthProfileId, at } = {}) {
     const subscriptions = repositories.subscriptions && typeof repositories.subscriptions.listForUser === 'function' ? await repositories.subscriptions.listForUser(userId) : [];
     const hasPrimaryElsewhere = subscriptions.some((item) => item.birthProfileId !== birthProfileId && item.entitlementSource === 'PRIMARY_SUBSCRIPTION' && usableSubscription(item, userId, item.birthProfileId, at));
@@ -25,6 +26,8 @@ class CareerAccessResolver {
     const profile = repositories.birthProfiles && typeof repositories.birthProfiles.getBirthProfile === 'function' ? await repositories.birthProfiles.getBirthProfile(birthProfileId) : null; if (repositories.birthProfiles && (!profile || profile.userId !== userId)) { const error = new Error('NOT_FOUND_OR_FORBIDDEN'); error.code = 'NOT_FOUND_OR_FORBIDDEN'; throw error; }
     const subscription = await this.resolveSubscription({ repositories, userId, birthProfileId, at: instant });
     if (subscription) return immutableCopy({ ...subscription, consuming: false, purchaseMode: null });
+    const grant = profile && profile.userId === userId && this.betaPremiumGrants.find((item) => item.userId === userId.toLowerCase() && item.birthProfileId === birthProfileId.toLowerCase() && Date.parse(item.startsAt) <= Date.parse(instant) && Date.parse(instant) < Date.parse(item.expiresAt));
+    if (grant) return immutableCopy({ eligible: true, mode: 'BETA_PREMIUM', consuming: false, sourceId: null, entitlementKey: CAREER_PREMIUM_ENTITLEMENT, entitlementSource: 'BETA_PREMIUM', planKey: null, birthProfileId, validUntil: grant.expiresAt, subscriptionStatus: null, remainingQuantity: null, purchaseMode: null });
     const unlock = repositories.profileEntitlements && await repositories.profileEntitlements.findForProfile({ userId, birthProfileId, logicalSku: CAREER_PROFILE_UNLOCK_SKU });
     if (unlock) return immutableCopy({ eligible: true, mode: 'LEGACY_PROFILE_UNLOCK', consuming: false, sourceId: unlock.id, entitlementKey: CAREER_PREMIUM_ENTITLEMENT, entitlementSource: 'LEGACY_PROFILE_UNLOCK', planKey: null, birthProfileId, validUntil: null, subscriptionStatus: null, remainingQuantity: null, purchaseMode: null });
     const credit = (await repositories.entitlements.listActiveEntitlementsForUser(userId, instant)).find((item) => item.productKey === 'CAREER');

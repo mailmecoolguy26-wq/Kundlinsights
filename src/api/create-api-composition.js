@@ -52,7 +52,7 @@ function req(value, name) {
   return value;
 }
 
-function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canonicalSiderealSunSampler, placeResolver = null, openai = null, careerChat = null, careerAnswerPolicy = null, careerTimingPolicy = null, accountDeletionIdentityProvider = null, accountDeletionReconciliationPolicy = null, accountDeletionReconciliationObserver = () => {}, publicAccountDeletionHtml = null, apple = null, google = null, razorpay = null, analytics = null, careerTimingAnalytics = null, idGenerator, clock, requiresEntitlement = () => true, corsAllowlist, isReady, logger, bodyLimit, transactionDiagnosticObserver } = {}) {
+function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canonicalSiderealSunSampler, placeResolver = null, openai = null, careerChat = null, careerAnswerPolicy = null, careerTimingPolicy = null, betaPremiumGrants = [], accountDeletionIdentityProvider = null, accountDeletionReconciliationPolicy = null, accountDeletionReconciliationObserver = () => {}, publicAccountDeletionHtml = null, apple = null, google = null, razorpay = null, analytics = null, careerTimingAnalytics = null, idGenerator, clock, requiresEntitlement = () => true, corsAllowlist, isReady, logger, bodyLimit, transactionDiagnosticObserver } = {}) {
   const { createApi } = require('./index');
   req(db, 'DB'); req(authVerifier, 'AUTH_VERIFIER'); req(kms, 'KMS');
   req(astronomicalEngine, 'ASTRONOMICAL_ENGINE'); req(canonicalSiderealSunSampler, 'SUN_SAMPLER');
@@ -176,7 +176,7 @@ function createApiComposition({ db, authVerifier, kms, astronomicalEngine, canon
   const careerReadingInterpreter = new CareerReadingInterpreter({ careerReadingContextBuilder, generator: calibrationGenerator });
   const readingGenerator = new CalibratedCareerReadingGenerator({ baseGenerator: baseReadingGenerator, careerReadingContextBuilder, careerReadingInterpreter });
   const { createReadingRecord, replayPersistedReading } = require('../readings');
-  const secureReadingService = new SecureReadingService({ authUserResolver: userResolver, transactionExecutor: tx, repositories, secureBirthProfileLoader: birthProfileService, readingCryptoCoordinator: cryptoCoordinator, readingGenerator, readingRecordFactory: createReadingRecord, replayReading: replayPersistedReading, requiresEntitlement, idGenerator, clock });
+  const secureReadingService = new SecureReadingService({ authUserResolver: userResolver, transactionExecutor: tx, repositories, secureBirthProfileLoader: birthProfileService, readingCryptoCoordinator: cryptoCoordinator, readingGenerator, readingRecordFactory: createReadingRecord, replayReading: replayPersistedReading, requiresEntitlement, careerAccessResolver: new CareerAccessResolver({ betaPremiumGrants }), idGenerator, clock });
   const { CareerAnswerService } = require('../application/career-answers');
   const { JobFavourabilityBetaEvaluator } = require('../application/career-answers/job-favourability-beta');
   const jobFavourabilityEvaluator = new JobFavourabilityBetaEvaluator({ birthProfileService, astronomicalEngine, canonicalSiderealSunSampler, clock });
